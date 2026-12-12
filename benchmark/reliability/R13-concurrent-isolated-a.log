@@ -1,0 +1,50 @@
+Thread 1 -> 0 to 65535
+Thread 2 -> 65536 to 131071
+Thread 3 -> 131072 to 196607
+Thread 4 -> 196608 to 262146
+Main Thread Waiting...
+Downloader-2 downloading bytes 65536 - 131071
+Downloader-4 downloading bytes 196608 - 262146
+Downloader-3 downloading bytes 131072 - 196607
+Downloader-1 downloading bytes 0 - 65535
+Downloader-2 Response Code: 206
+Downloader-3 Response Code: 206
+Downloader-4 Response Code: 206
+Downloader-1 Response Code: 206
+Downloader-3 : 25%
+Downloader-2 : 25%
+Downloader-1 : 25%
+Downloader-2 : 50%
+Downloader-3 : 50%
+Downloader-1 : 50%
+Downloader-2 : 75%
+Downloader-3 : 75%
+Downloader-1 : 75%
+Downloader-3 : 100%
+Downloader-2 : 100%
+Downloader-1 : 100%
+Downloader-2 Download Complete
+Downloader-3 Download Complete
+Downloader-4 : 100%
+Downloader-1 Download Complete
+Downloader-4 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+Merging part_65536.tmp
+Merging part_131072.tmp
+Merging part_196608.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+Deleted : part_65536.tmp
+Deleted : part_131072.tmp
+Deleted : part_196608.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 262147 bytes
+Threads : 4
+Time Taken : 2.134 sec
+Average Speed : 119.9638845770853 KB/s
+BENCH 2140608300 515625000 4 13 0 13

@@ -1,0 +1,28 @@
+Thread 1 -> 0 to 4
+Thread 2 -> 5 to 9
+Thread 3 -> 10 to 14
+Thread 4 -> 15 to 22
+Main Thread Waiting...
+Downloader-3 downloading bytes 10 - 14
+Downloader-4 downloading bytes 15 - 22
+Downloader-2 downloading bytes 5 - 9
+Downloader-1 downloading bytes 0 - 4
+Downloader-4 Response Code: 404
+Downloader-1 Response Code: 404
+Downloader-4 Error : http://127.0.0.1:53164/missing/R05-http-404/a
+Downloader-3 Response Code: 404
+Downloader-1 Error : http://127.0.0.1:53164/missing/R05-http-404/a
+Downloader-2 Response Code: 404
+Downloader-3 Error : http://127.0.0.1:53164/missing/R05-http-404/a
+Downloader-2 Error : http://127.0.0.1:53164/missing/R05-http-404/a
+
+All downloads completed.
+Merging part_0.tmp
+downloads\part_0.tmp (The system cannot find the file specified)
+
+===== DOWNLOAD STATS =====
+File Size : 23 bytes
+Threads : 4
+Time Taken : 0.218 sec
+Average Speed : 0.10303182339449542 KB/s
+BENCH 222381000 390625000 0 0 0 0

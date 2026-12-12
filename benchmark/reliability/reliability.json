@@ -1,0 +1,948 @@
+{
+  "fixtures": {
+    "a": {
+      "bytes": 262147,
+      "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+      "seed": 11
+    },
+    "b": {
+      "bytes": 262147,
+      "sha256": "817729f202b8b1550c1f03a1fe38b7d63d031fc15ad5895130c7cf46f304f583",
+      "seed": 12
+    },
+    "tiny": {
+      "bytes": 3,
+      "sha256": "8ec998aa8eafef4a525feca0d10ae778e6959fc7abd225300e4db734e83eea30",
+      "seed": 13
+    },
+    "empty": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "seed": 14
+    }
+  },
+  "cases": [
+    {
+      "id": "R01-ranges-remainder-cleanup",
+      "expectation": "SHA-256 and length match, exact ranges including remainder, clean temporary files",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 57102336,
+        "output_bytes": 262147,
+        "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 1988546600,
+        "process_cpu_ns": 687500000,
+        "peak_workers": 4,
+        "worker_samples": 12,
+        "worker_runnable_samples": 4,
+        "worker_timed_waiting_samples": 8
+      },
+      "requests": {
+        "R01-ranges-remainder-cleanup": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          }
+        ]
+      }
+    },
+    {
+      "id": "R02-head-length-fallback",
+      "expectation": "HEAD without length, then bytes=0-0/206 probe, then correct download",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 56725504,
+        "output_bytes": 262147,
+        "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 1998335500,
+        "process_cpu_ns": 671875000,
+        "peak_workers": 4,
+        "worker_samples": 12,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 12
+      },
+      "requests": {
+        "R02-head-length-fallback": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": null
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-0",
+            "status": 206,
+            "content_range": "bytes 0-0/262147",
+            "advertised_bytes": 1
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R03-malformed-url",
+      "expectation": "Reject malformed URL with a diagnostic and leave no output",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 44466176,
+        "output_bytes": null,
+        "sha256": null,
+        "temp_files": [],
+        "stats_printed": false,
+        "merge_complete": false,
+        "elapsed_ns": 1449900,
+        "process_cpu_ns": 0,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R03-malformed-url": []
+      }
+    },
+    {
+      "id": "R04-connection-refused",
+      "expectation": "Diagnose refused connection and leave no output",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 52768768,
+        "output_bytes": null,
+        "sha256": null,
+        "temp_files": [],
+        "stats_printed": false,
+        "merge_complete": false,
+        "elapsed_ns": 145935200,
+        "process_cpu_ns": 234375000,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R04-connection-refused": []
+      }
+    },
+    {
+      "id": "R05-http-404",
+      "expectation": "Treat 404 as failure, leave no final file or success statistics",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 56180736,
+        "output_bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": false,
+        "elapsed_ns": 222381000,
+        "process_cpu_ns": 390625000,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R05-http-404": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 404,
+            "content_range": null,
+            "advertised_bytes": 23
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-4",
+            "status": 404,
+            "content_range": null,
+            "advertised_bytes": 23
+          },
+          {
+            "method": "GET",
+            "range": "bytes=15-22",
+            "status": 404,
+            "content_range": null,
+            "advertised_bytes": 23
+          },
+          {
+            "method": "GET",
+            "range": "bytes=5-9",
+            "status": 404,
+            "content_range": null,
+            "advertised_bytes": 23
+          },
+          {
+            "method": "GET",
+            "range": "bytes=10-14",
+            "status": 404,
+            "content_range": null,
+            "advertised_bytes": 23
+          }
+        ]
+      }
+    },
+    {
+      "id": "R06-no-range-four-workers",
+      "expectation": "Download correctly via a whole-file fallback or reject safely",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 55037952,
+        "output_bytes": 1048588,
+        "sha256": "02951deb25cc75bd8ecbf2d8fa22c0bcf26e5ace498a859c4d49739a27236c36",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 6875667700,
+        "process_cpu_ns": 625000000,
+        "peak_workers": 4,
+        "worker_samples": 52,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 52
+      },
+      "requests": {
+        "R06-no-range-four-workers": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          }
+        ]
+      }
+    },
+    {
+      "id": "R07-no-range-one-worker",
+      "expectation": "A single complete body matches length and SHA-256",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 52498432,
+        "output_bytes": 262147,
+        "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 6846327400,
+        "process_cpu_ns": 531250000,
+        "peak_workers": 1,
+        "worker_samples": 13,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 13
+      },
+      "requests": {
+        "R07-no-range-one-worker": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-262146",
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          }
+        ]
+      }
+    },
+    {
+      "id": "R08-truncated-range",
+      "expectation": "Incomplete range must not publish a corrupt final file or success statistics",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 57090048,
+        "output_bytes": 204803,
+        "sha256": "58466b5910c5a1a4dfc5af2c4afe97e3e55cd408bf8c9a0de8469a48fab1c89d",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 2029748900,
+        "process_cpu_ns": 718750000,
+        "peak_workers": 3,
+        "worker_samples": 9,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 9
+      },
+      "requests": {
+        "R08-truncated-range": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R09-manual-retry",
+      "expectation": "Fresh invocation in same directory recovers with all ranges re-requested",
+      "passed": true,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 57253888,
+        "output_bytes": 262147,
+        "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 2044143000,
+        "process_cpu_ns": 609375000,
+        "peak_workers": 4,
+        "worker_samples": 12,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 12
+      },
+      "requests": {
+        "R09-manual-retry": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R10-stalled-range",
+      "expectation": "Detect stalled local response and abort within the eight-second test deadline",
+      "passed": false,
+      "actual": {
+        "exit_code": 1,
+        "timed_out": true,
+        "peak_working_set_bytes": 55205888,
+        "output_bytes": null,
+        "sha256": null,
+        "temp_files": [
+          "part_0.tmp",
+          "part_131072.tmp",
+          "part_196608.tmp",
+          "part_65536.tmp"
+        ],
+        "stats_printed": false,
+        "merge_complete": false
+      },
+      "requests": {
+        "R10-stalled-range": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R11-invalid-content-range",
+      "expectation": "Reject misaligned Content-Range, even when output byte count would match",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 57188352,
+        "output_bytes": 262147,
+        "sha256": "7ac1e7bf84f2049a5be968e3a0ebc99d3ae4ad2444c0d23264c5f5d663c54f52",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 1992506600,
+        "process_cpu_ns": 734375000,
+        "peak_workers": 4,
+        "worker_samples": 12,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 12
+      },
+      "requests": {
+        "R11-invalid-content-range": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65537-131072/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 1-65536/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196609-262147/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131073-196608/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R12-concurrent-same-jvm",
+      "expectation": "Both overlapping managers in one working directory produce the correct files",
+      "passed": false,
+      "actual": {
+        "a": {
+          "exit_code": 0,
+          "timed_out": false,
+          "peak_working_set_bytes": 56279040,
+          "output_bytes": 262147,
+          "sha256": "0c37d4d00a9e5be3b518cf04a3bd10325def54514c083a1df99ef39ebc726a65",
+          "temp_files": [],
+          "stats_printed": true,
+          "merge_complete": true
+        },
+        "b": {
+          "exit_code": 0,
+          "timed_out": false,
+          "peak_working_set_bytes": 56279040,
+          "output_bytes": 262147,
+          "sha256": "0c37d4d00a9e5be3b518cf04a3bd10325def54514c083a1df99ef39ebc726a65",
+          "temp_files": [],
+          "stats_printed": true,
+          "merge_complete": true
+        }
+      },
+      "requests": {
+        "R12-concurrent-same-jvm-a": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          }
+        ],
+        "R12-concurrent-same-jvm-b": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R13-concurrent-isolated",
+      "expectation": "Both overlapping JVMs with separate working directories produce correct files",
+      "passed": true,
+      "actual": {
+        "a": {
+          "exit_code": 0,
+          "timed_out": false,
+          "peak_working_set_bytes": 55828480,
+          "output_bytes": 262147,
+          "sha256": "dabe82816325bcc3391497ee384c7b42c5c66a65ab26c566ead1f598495b1fab",
+          "temp_files": [],
+          "stats_printed": true,
+          "merge_complete": true,
+          "elapsed_ns": 2140608300,
+          "process_cpu_ns": 515625000,
+          "peak_workers": 4,
+          "worker_samples": 13,
+          "worker_runnable_samples": 0,
+          "worker_timed_waiting_samples": 13
+        },
+        "b": {
+          "exit_code": 0,
+          "timed_out": false,
+          "peak_working_set_bytes": 56254464,
+          "output_bytes": 262147,
+          "sha256": "817729f202b8b1550c1f03a1fe38b7d63d031fc15ad5895130c7cf46f304f583",
+          "temp_files": [],
+          "stats_printed": true,
+          "merge_complete": true,
+          "elapsed_ns": 2121270700,
+          "process_cpu_ns": 718750000,
+          "peak_workers": 4,
+          "worker_samples": 13,
+          "worker_runnable_samples": 0,
+          "worker_timed_waiting_samples": 13
+        }
+      },
+      "requests": {
+        "R13-concurrent-isolated-a": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          }
+        ],
+        "R13-concurrent-isolated-b": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          },
+          {
+            "method": "GET",
+            "range": "bytes=131072-196607",
+            "status": 206,
+            "content_range": "bytes 131072-196607/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=196608-262146",
+            "status": 206,
+            "content_range": "bytes 196608-262146/262147",
+            "advertised_bytes": 65539
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-65535",
+            "status": 206,
+            "content_range": "bytes 0-65535/262147",
+            "advertised_bytes": 65536
+          },
+          {
+            "method": "GET",
+            "range": "bytes=65536-131071",
+            "status": 206,
+            "content_range": "bytes 65536-131071/262147",
+            "advertised_bytes": 65536
+          }
+        ]
+      }
+    },
+    {
+      "id": "R14-zero-workers",
+      "expectation": "Reject zero workers with explicit thread-count validation",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 46755840,
+        "output_bytes": null,
+        "sha256": null,
+        "temp_files": [],
+        "stats_printed": false,
+        "merge_complete": false,
+        "elapsed_ns": 161461800,
+        "process_cpu_ns": 203125000,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R14-zero-workers": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 262147
+          }
+        ]
+      }
+    },
+    {
+      "id": "R15-more-workers-than-bytes",
+      "expectation": "Three-byte file requested with four workers either downloads correctly or is rejected safely",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 56819712,
+        "output_bytes": 12,
+        "sha256": "362da8de747221c89f78a4177753bdb225fa984afefd07d3e5f88e3bdf6b523d",
+        "temp_files": [],
+        "stats_printed": true,
+        "merge_complete": true,
+        "elapsed_ns": 391168100,
+        "process_cpu_ns": 515625000,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R15-more-workers-than-bytes": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 3
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0--1",
+            "status": 416,
+            "content_range": "bytes */3",
+            "advertised_bytes": 0
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0--1",
+            "status": 416,
+            "content_range": "bytes */3",
+            "advertised_bytes": 0
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0--1",
+            "status": 416,
+            "content_range": "bytes */3",
+            "advertised_bytes": 0
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-2",
+            "status": 206,
+            "content_range": "bytes 0-2/3",
+            "advertised_bytes": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "R16-empty-object",
+      "expectation": "Known empty resource downloads to a zero-byte file",
+      "passed": false,
+      "actual": {
+        "exit_code": 0,
+        "timed_out": false,
+        "peak_working_set_bytes": 53161984,
+        "output_bytes": null,
+        "sha256": null,
+        "temp_files": [],
+        "stats_printed": false,
+        "merge_complete": false,
+        "elapsed_ns": 150924600,
+        "process_cpu_ns": 250000000,
+        "peak_workers": 0,
+        "worker_samples": 0,
+        "worker_runnable_samples": 0,
+        "worker_timed_waiting_samples": 0
+      },
+      "requests": {
+        "R16-empty-object": [
+          {
+            "method": "HEAD",
+            "range": null,
+            "status": 200,
+            "content_range": null,
+            "advertised_bytes": 0
+          },
+          {
+            "method": "GET",
+            "range": "bytes=0-0",
+            "status": 416,
+            "content_range": "bytes */0",
+            "advertised_bytes": 0
+          }
+        ]
+      }
+    }
+  ]
+}

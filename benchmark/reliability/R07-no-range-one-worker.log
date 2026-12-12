@@ -1,0 +1,20 @@
+Thread 1 -> 0 to 262146
+Main Thread Waiting...
+Downloader-1 downloading bytes 0 - 262146
+Downloader-1 Response Code: 200
+Downloader-1 : 100%
+Downloader-1 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 262147 bytes
+Threads : 1
+Time Taken : 6.842 sec
+Average Speed : 37.41638843722596 KB/s
+BENCH 6846327400 531250000 1 13 0 13

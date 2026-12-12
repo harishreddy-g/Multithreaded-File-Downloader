@@ -1,0 +1,10 @@
+{
+  "exit_code": 0,
+  "timed_out": false,
+  "peak_working_set_bytes": 72400896,
+  "output_bytes": null,
+  "sha256": null,
+  "temp_files": [],
+  "stats_printed": false,
+  "merge_complete": false
+}

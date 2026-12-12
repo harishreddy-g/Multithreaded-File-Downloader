@@ -1,0 +1,23 @@
+Thread 1 -> 0 to 9999999
+Main Thread Waiting...
+Downloader-1 downloading bytes 0 - 9999999
+Downloader-1 Response Code: 206
+Downloader-1 : 25%
+Downloader-1 : 50%
+Downloader-1 : 75%
+Downloader-1 : 100%
+Downloader-1 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 10000000 bytes
+Threads : 1
+Time Taken : 260.438 sec
+Average Speed : 37.49692825163763 KB/s
+BENCH 260440676300 1421875000 1 515 17 498

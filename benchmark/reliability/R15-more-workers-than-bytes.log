@@ -1,0 +1,35 @@
+Thread 1 -> 0 to -1
+Thread 2 -> 0 to -1
+Thread 3 -> 0 to -1
+Thread 4 -> 0 to 2
+Main Thread Waiting...
+Downloader-3 downloading bytes 0 - -1
+Downloader-2 downloading bytes 0 - -1
+Downloader-1 downloading bytes 0 - -1
+Downloader-4 downloading bytes 0 - 2
+Downloader-1 Response Code: 416
+Downloader-1 Error : Server returned HTTP response code: 416 for URL: http://127.0.0.1:53164/range/R15-more-workers-than-bytes/tiny
+Downloader-2 Response Code: 416
+Downloader-3 Response Code: 416
+Downloader-4 Response Code: 206
+Downloader-2 Error : Server returned HTTP response code: 416 for URL: http://127.0.0.1:53164/range/R15-more-workers-than-bytes/tiny
+Downloader-3 Error : Server returned HTTP response code: 416 for URL: http://127.0.0.1:53164/range/R15-more-workers-than-bytes/tiny
+Downloader-4 : 100%
+Downloader-4 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+Merging part_0.tmp
+Merging part_0.tmp
+Merging part_0.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 3 bytes
+Threads : 4
+Time Taken : 0.386 sec
+Average Speed : 0.007589863989637306 KB/s
+BENCH 391168100 515625000 0 0 0 0

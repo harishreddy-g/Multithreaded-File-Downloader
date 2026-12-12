@@ -1,0 +1,93 @@
+Thread 1 -> 0 to 1249999
+Thread 2 -> 1250000 to 2499999
+Thread 3 -> 2500000 to 3749999
+Thread 4 -> 3750000 to 4999999
+Thread 5 -> 5000000 to 6249999
+Thread 6 -> 6250000 to 7499999
+Thread 7 -> 7500000 to 8749999
+Thread 8 -> 8750000 to 9999999
+Main Thread Waiting...
+Downloader-2 downloading bytes 1250000 - 2499999
+Downloader-5 downloading bytes 5000000 - 6249999
+Downloader-6 downloading bytes 6250000 - 7499999
+Downloader-7 downloading bytes 7500000 - 8749999
+Downloader-8 downloading bytes 8750000 - 9999999
+Downloader-4 downloading bytes 3750000 - 4999999
+Downloader-3 downloading bytes 2500000 - 3749999
+Downloader-1 downloading bytes 0 - 1249999
+Downloader-4 Response Code: 206
+Downloader-7 Response Code: 206
+Downloader-5 Response Code: 206
+Downloader-6 Response Code: 206
+Downloader-2 Response Code: 206
+Downloader-8 Response Code: 206
+Downloader-3 Response Code: 206
+Downloader-1 Response Code: 206
+Downloader-4 : 25%
+Downloader-7 : 25%
+Downloader-5 : 25%
+Downloader-2 : 25%
+Downloader-6 : 25%
+Downloader-8 : 25%
+Downloader-3 : 25%
+Downloader-1 : 25%
+Downloader-4 : 50%
+Downloader-7 : 50%
+Downloader-5 : 50%
+Downloader-2 : 50%
+Downloader-6 : 50%
+Downloader-8 : 50%
+Downloader-3 : 50%
+Downloader-1 : 50%
+Downloader-4 : 75%
+Downloader-7 : 75%
+Downloader-5 : 75%
+Downloader-2 : 75%
+Downloader-6 : 75%
+Downloader-8 : 75%
+Downloader-3 : 75%
+Downloader-1 : 75%
+Downloader-4 : 100%
+Downloader-7 : 100%
+Downloader-5 : 100%
+Downloader-4 Download Complete
+Downloader-7 Download Complete
+Downloader-5 Download Complete
+Downloader-2 : 100%
+Downloader-2 Download Complete
+Downloader-6 : 100%
+Downloader-8 : 100%
+Downloader-3 : 100%
+Downloader-6 Download Complete
+Downloader-8 Download Complete
+Downloader-3 Download Complete
+Downloader-1 : 100%
+Downloader-1 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+Merging part_1250000.tmp
+Merging part_2500000.tmp
+Merging part_3750000.tmp
+Merging part_5000000.tmp
+Merging part_6250000.tmp
+Merging part_7500000.tmp
+Merging part_8750000.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+Deleted : part_1250000.tmp
+Deleted : part_2500000.tmp
+Deleted : part_3750000.tmp
+Deleted : part_5000000.tmp
+Deleted : part_6250000.tmp
+Deleted : part_7500000.tmp
+Deleted : part_8750000.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 10000000 bytes
+Threads : 8
+Time Taken : 36.327 sec
+Average Speed : 268.8255292206899 KB/s
+BENCH 36333844300 1312500000 8 517 18 499

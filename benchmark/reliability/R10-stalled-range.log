@@ -1,0 +1,25 @@
+Thread 1 -> 0 to 65535
+Thread 2 -> 65536 to 131071
+Thread 3 -> 131072 to 196607
+Thread 4 -> 196608 to 262146
+Main Thread Waiting...
+Downloader-2 downloading bytes 65536 - 131071
+Downloader-1 downloading bytes 0 - 65535
+Downloader-3 downloading bytes 131072 - 196607
+Downloader-4 downloading bytes 196608 - 262146
+Downloader-3 Response Code: 206
+Downloader-4 Response Code: 206
+Downloader-1 Response Code: 206
+Downloader-2 Response Code: 206
+Downloader-3 : 25%
+Downloader-2 : 25%
+Downloader-3 : 50%
+Downloader-2 : 50%
+Downloader-3 : 75%
+Downloader-2 : 75%
+Downloader-3 : 100%
+Downloader-2 : 100%
+Downloader-4 : 100%
+Downloader-2 Download Complete
+Downloader-3 Download Complete
+Downloader-4 Download Complete

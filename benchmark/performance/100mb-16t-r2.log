@@ -1,0 +1,173 @@
+Thread 1 -> 0 to 6249999
+Thread 2 -> 6250000 to 12499999
+Thread 3 -> 12500000 to 18749999
+Thread 4 -> 18750000 to 24999999
+Thread 5 -> 25000000 to 31249999
+Thread 6 -> 31250000 to 37499999
+Thread 7 -> 37500000 to 43749999
+Thread 8 -> 43750000 to 49999999
+Thread 9 -> 50000000 to 56249999
+Thread 10 -> 56250000 to 62499999
+Thread 11 -> 62500000 to 68749999
+Downloader-5 downloading bytes 25000000 - 31249999
+Downloader-2 downloading bytes 6250000 - 12499999
+Downloader-4 downloading bytes 18750000 - 24999999
+Downloader-3 downloading bytes 12500000 - 18749999
+Downloader-6 downloading bytes 31250000 - 37499999
+Thread 12 -> 68750000 to 74999999
+Downloader-1 downloading bytes 0 - 6249999
+Thread 13 -> 75000000 to 81249999
+Thread 14 -> 81250000 to 87499999
+Downloader-7 downloading bytes 37500000 - 43749999
+Thread 15 -> 87500000 to 93749999
+Thread 16 -> 93750000 to 99999999
+Downloader-8 downloading bytes 43750000 - 49999999
+Main Thread Waiting...
+Downloader-9 downloading bytes 50000000 - 56249999
+Downloader-10 downloading bytes 56250000 - 62499999
+Downloader-11 downloading bytes 62500000 - 68749999
+Downloader-12 downloading bytes 68750000 - 74999999
+Downloader-13 downloading bytes 75000000 - 81249999
+Downloader-14 downloading bytes 81250000 - 87499999
+Downloader-15 downloading bytes 87500000 - 93749999
+Downloader-16 downloading bytes 93750000 - 99999999
+Downloader-3 Response Code: 206
+Downloader-5 Response Code: 206
+Downloader-6 Response Code: 206
+Downloader-1 Response Code: 206
+Downloader-7 Response Code: 206
+Downloader-8 Response Code: 206
+Downloader-4 Response Code: 206
+Downloader-2 Response Code: 206
+Downloader-9 Response Code: 206
+Downloader-10 Response Code: 206
+Downloader-13 Response Code: 206
+Downloader-11 Response Code: 206
+Downloader-14 Response Code: 206
+Downloader-12 Response Code: 206
+Downloader-15 Response Code: 206
+Downloader-16 Response Code: 206
+Downloader-3 : 25%
+Downloader-11 : 25%
+Downloader-7 : 25%
+Downloader-6 : 25%
+Downloader-1 : 25%
+Downloader-9 : 25%
+Downloader-2 : 25%
+Downloader-5 : 25%
+Downloader-8 : 25%
+Downloader-10 : 25%
+Downloader-4 : 25%
+Downloader-14 : 25%
+Downloader-16 : 25%
+Downloader-12 : 25%
+Downloader-13 : 25%
+Downloader-15 : 25%
+Downloader-3 : 50%
+Downloader-11 : 50%
+Downloader-6 : 50%
+Downloader-9 : 50%
+Downloader-5 : 50%
+Downloader-7 : 50%
+Downloader-4 : 50%
+Downloader-1 : 50%
+Downloader-2 : 50%
+Downloader-8 : 50%
+Downloader-10 : 50%
+Downloader-14 : 50%
+Downloader-13 : 50%
+Downloader-15 : 50%
+Downloader-12 : 50%
+Downloader-16 : 50%
+Downloader-3 : 75%
+Downloader-11 : 75%
+Downloader-6 : 75%
+Downloader-7 : 75%
+Downloader-10 : 75%
+Downloader-1 : 75%
+Downloader-2 : 75%
+Downloader-9 : 75%
+Downloader-14 : 75%
+Downloader-8 : 75%
+Downloader-4 : 75%
+Downloader-5 : 75%
+Downloader-13 : 75%
+Downloader-15 : 75%
+Downloader-12 : 75%
+Downloader-16 : 75%
+Downloader-11 : 100%
+Downloader-3 : 100%
+Downloader-6 : 100%
+Downloader-7 : 100%
+Downloader-1 : 100%
+Downloader-8 : 100%
+Downloader-10 : 100%
+Downloader-14 : 100%
+Downloader-9 : 100%
+Downloader-4 : 100%
+Downloader-2 : 100%
+Downloader-5 : 100%
+Downloader-11 Download Complete
+Downloader-3 Download Complete
+Downloader-6 Download Complete
+Downloader-7 Download Complete
+Downloader-1 Download Complete
+Downloader-8 Download Complete
+Downloader-10 Download Complete
+Downloader-14 Download Complete
+Downloader-9 Download Complete
+Downloader-4 Download Complete
+Downloader-2 Download Complete
+Downloader-5 Download Complete
+Downloader-16 : 100%
+Downloader-15 : 100%
+Downloader-13 : 100%
+Downloader-12 : 100%
+Downloader-16 Download Complete
+Downloader-15 Download Complete
+Downloader-13 Download Complete
+Downloader-12 Download Complete
+
+All downloads completed.
+Merging part_0.tmp
+Merging part_6250000.tmp
+Merging part_12500000.tmp
+Merging part_18750000.tmp
+Merging part_25000000.tmp
+Merging part_31250000.tmp
+Merging part_37500000.tmp
+Merging part_43750000.tmp
+Merging part_50000000.tmp
+Merging part_56250000.tmp
+Merging part_62500000.tmp
+Merging part_68750000.tmp
+Merging part_75000000.tmp
+Merging part_81250000.tmp
+Merging part_87500000.tmp
+Merging part_93750000.tmp
+
+Merge Complete!
+Final File : downloads\out.bin
+Deleted : part_0.tmp
+Deleted : part_6250000.tmp
+Deleted : part_12500000.tmp
+Deleted : part_18750000.tmp
+Deleted : part_25000000.tmp
+Deleted : part_31250000.tmp
+Deleted : part_37500000.tmp
+Deleted : part_43750000.tmp
+Deleted : part_50000000.tmp
+Deleted : part_56250000.tmp
+Deleted : part_62500000.tmp
+Deleted : part_68750000.tmp
+Deleted : part_75000000.tmp
+Deleted : part_81250000.tmp
+Deleted : part_87500000.tmp
+Deleted : part_93750000.tmp
+
+===== DOWNLOAD STATS =====
+File Size : 100000000 bytes
+Threads : 16
+Time Taken : 166.949 sec
+Average Speed : 584.9466004588227 KB/s
+BENCH 166956599000 7765625000 16 5200 217 4983
