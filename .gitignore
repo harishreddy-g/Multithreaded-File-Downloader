@@ -1,0 +1,14 @@
+/build/
+/dist/
+/.unifetch/
+/.unifetch-shared/
+/tools/ffmpeg*
+/tools/ffprobe*
+/tools/yt-dlp.exe*
+/tools/deno.exe
+/tools/python/
+/tools/FFmpeg*
+*.class
+__pycache__/
+downloads/
+*.log

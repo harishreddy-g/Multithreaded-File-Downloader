@@ -1,272 +1,160 @@
 package src.manager;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-
+import java.io.*;
+import java.net.URI;
+import java.nio.file.*;
+import java.security.*;
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.*;
 import src.task.DownloadTask;
 
-public class DownloadManager {
+public final class DownloadManager {
+    public static final class Meter {
+        public final AtomicLong bytes = new AtomicLong();
+        public final long limit;
+        public volatile boolean stopped;
+        public volatile int workers;
+        public volatile long estimate = -1;
+        public volatile String stage = "Connecting";
+        public Meter(long limit) { this.limit = limit; }
+        public void check() throws InterruptedIOException {
+            if (stopped || Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Transfer stopped.");
+        }
+    }
 
-    private static final String DOWNLOAD_DIR = "downloads";
-
-    private String url;
-    private long fileSize;
-    private int numberOfThreads;
-    private String outputFileName;
-
-    public DownloadManager(
-            String url,
-            int numberOfThreads,
-            String outputFileName) {
-
+    private final String url;
+    private final int threads;
+    private final String output;
+    public DownloadManager(String url, int numberOfThreads, String outputFileName) {
         this.url = url;
-        this.numberOfThreads = numberOfThreads;
-        this.outputFileName = outputFileName;
+        this.threads = numberOfThreads;
+        this.output = outputFileName;
     }
 
-    private long fetchFileSize() throws Exception {
-
-        URL fileUrl = new URL(url);
-        HttpURLConnection con = (HttpURLConnection) fileUrl.openConnection();
-        con.setRequestMethod("HEAD");
-        con.connect();
-
-        long length = con.getContentLengthLong();
-        con.disconnect();
-
-        if (length <= 0) {
-            con = (HttpURLConnection) fileUrl.openConnection();
-            con.setRequestProperty("Range", "bytes=0-0");
-            con.connect();
-
-            int responseCode = con.getResponseCode();
-            if (responseCode == HttpURLConnection.HTTP_PARTIAL
-                    || responseCode == HttpURLConnection.HTTP_OK) {
-                String contentRange = con.getHeaderField("Content-Range");
-                if (contentRange != null && contentRange.contains("/")) {
-                    length = Long.parseLong(
-                            contentRange.substring(contentRange.lastIndexOf('/') + 1));
-                } else {
-                    length = con.getContentLengthLong();
-                }
-            }
-            try (InputStream in = con.getInputStream()) {
-                // consume the response if any
-            }
-            con.disconnect();
-        }
-
-        return length;
-    }
-
+    // Compatibility entry point for the original command-line benchmark.
     public void startDownload() {
-
         try {
-
-            long startTime = System.currentTimeMillis();
-
-            fileSize = fetchFileSize();
-
-            if (fileSize <= 0) {
-                throw new RuntimeException("Unable to determine file size for download.");
-            }
-
-            File downloadDir = new File(DOWNLOAD_DIR);
-            if (!downloadDir.exists()) {
-                downloadDir.mkdirs();
-            }
-
-            long chunkSize = fileSize / numberOfThreads;
-
-            Thread[] threads = new Thread[numberOfThreads];
-
-            for (int i = 0; i < numberOfThreads; i++) {
-
-                long start = i * chunkSize;
-
-                long end = (start + chunkSize) - 1;
-
-                if (i == numberOfThreads - 1) {
-
-                    end = fileSize - 1;
+            if (threads < 1 || threads > 16) throw new IOException("Number of threads must be between 1 and 16.");
+            URI link = Remote.parse(url);
+            Remote.Info info = Remote.inspect(link, false);
+            Path dir = Files.createDirectories(Path.of("downloads"));
+            Path temp = Files.createTempDirectory(dir, "transfer-");
+            long start = System.nanoTime();
+            try {
+                Path file = temp.resolve("file");
+                String hash = fetch(info, threads, temp, file, new Meter(Long.MAX_VALUE), false);
+                Files.move(file, dir.resolve(Remote.filename(output)));
+                System.out.printf(Locale.ROOT, "Merge Complete!%nDOWNLOAD STATS%n%.3f seconds%nSHA-256 %s%n",
+                        (System.nanoTime()-start)/1e9, hash);
+            } finally {
+                try (var files = Files.list(temp)) {
+                    for (Path file : files.toList()) Files.deleteIfExists(file);
                 }
-
-                System.out.println(
-
-                        "Thread "
-
-                                + (i + 1)
-
-                                + " -> "
-
-                                + start
-
-                                + " to "
-
-                                + end
-
-                );
-
-                DownloadTask task = new DownloadTask(
-
-                        url,
-
-                        start,
-
-                        end
-
-                );
-
-                Thread t = new Thread(
-
-                        task,
-
-                        "Downloader-"
-                                + (i + 1)
-
-                );
-
-                threads[i] = t;
-
-                t.start();
+                Files.deleteIfExists(temp);
             }
+        } catch (Exception e) { System.err.println(e.getMessage()); }
+    }
 
-            System.out.println(
-                    "Main Thread Waiting...");
-
-            for (int i = 0; i < numberOfThreads; i++) {
-
-                threads[i].join();
+    public static String fetch(Remote.Info info, int count, Path dir, Path file, Meter meter,
+                               boolean web) throws IOException {
+        if (count < 0 || count > 16) throw new IOException("Choose Auto or 1 to 16 workers.");
+        if (info.size() > meter.limit) throw new IOException("This file exceeds the host size limit.");
+        meter.check();
+        meter.bytes.set(0);
+        boolean split = info.ranges() && count != 1;
+        if (split) {
+            try {
+                downloadParts(info, count, dir, file, meter, web);
+            } catch (DownloadTask.NoRanges ignored) {
+                split = false;
+                meter.bytes.set(0);
             }
+        }
+        if (!split) {
+            meter.workers = 1;
+            meter.stage = "Single stream";
+            new DownloadTask(info, file, 0, info.size()-1, false, web, meter).call();
+        }
+        meter.workers = 0;
+        meter.stage = "Verifying";
+        if (info.size() >= 0 && Files.size(file) != info.size()) throw new IOException("Final size mismatch.");
+        return sha256(file, meter);
+    }
 
-            System.out.println(
-                    "\nAll downloads completed.");
-
-            mergeFiles(chunkSize);
-
-            long endTime = System.currentTimeMillis();
-
-            long totalTime = endTime - startTime;
-
-            double seconds = totalTime / 1000.0;
-
-            double speed = (fileSize / 1024.0)
-                    / seconds;
-
-            System.out.println(
-                    "\n===== DOWNLOAD STATS =====");
-
-            System.out.println(
-                    "File Size : "
-                            + fileSize
-                            + " bytes");
-
-            System.out.println(
-                    "Threads : "
-                            + numberOfThreads);
-
-            System.out.println(
-                    "Time Taken : "
-                            + seconds
-                            + " sec");
-
-            System.out.println(
-                    "Average Speed : "
-                            + speed
-                            + " KB/s");
-
-        } catch (Exception e) {
-
-            System.out.println(
-                    e.getMessage());
+    // Adjust between batches so a thread never has to abandon a partially written range.
+    private static void downloadParts(Remote.Info info, int count, Path dir, Path file, Meter meter,
+                                      boolean web) throws IOException {
+        long size = info.size();
+        int pieces = (int) Math.min(size, count == 0 ?
+                Math.min(2048, Math.max(1, (size - 1) / 1048576 + 1)) : count);
+        int width = count == 0 ? 2 : count;
+        long chunk = size / pieces;
+        meter.stage = "Downloading";
+        AtomicInteger serial = new AtomicInteger();
+        ExecutorService pool = Executors.newFixedThreadPool(count == 0 ? 12 : count,
+                r -> new Thread(r, "Downloader-" + serial.incrementAndGet()));
+        List<Path> parts = new ArrayList<>();
+        double previous = 0;
+        try {
+            while (parts.size() < pieces) {
+                meter.check();
+                int n = Math.min(width, pieces - parts.size());
+                meter.workers = n;
+                long start = System.nanoTime();
+                long before = meter.bytes.get();
+                var completed = new ExecutorCompletionService<Path>(pool);
+                for (int i = 0; i < n; i++) {
+                    int index = parts.size();
+                    long first = index * chunk;
+                    long last = index == pieces-1 ? size-1 : first+chunk-1;
+                    Path part = dir.resolve("chunk-" + first + "-" + last);
+                    parts.add(part);
+                    completed.submit(new DownloadTask(info, part, first, last, true, web, meter));
+                }
+                for (int i = 0; i < n; i++) completed.take().get();
+                double rate = (meter.bytes.get()-before) / (double)Math.max(1, System.nanoTime()-start);
+                if (count == 0) {
+                    if (rate > previous * 1.08) width = Math.min(12, width + 2);
+                    else if (rate < previous * .94) width = Math.max(1, width-1);
+                    previous = rate;
+                }
+            }
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException io) throw io;
+            throw new IOException("A transfer worker stopped.", e.getCause());
+        } catch (InterruptedException e) {
+            throw new InterruptedIOException("Transfer interrupted.");
+        } finally {
+            pool.shutdownNow();
+            try {
+                if (!pool.awaitTermination(40, TimeUnit.SECONDS)) throw new IOException("Workers failed to stop.");
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedIOException();
+            }
+        }
+        meter.workers = 0;
+        meter.stage = "Assembling";
+        try (OutputStream out = Files.newOutputStream(file)) {
+            for (Path part : parts) {
+                meter.check();
+                Files.copy(part, out);
+            }
         }
     }
 
-    private void mergeFiles(
-            long chunkSize) {
-
+    public static String sha256(Path path, Meter meter) throws IOException {
         try {
-
-            FileOutputStream mergedFile = new FileOutputStream(
-                    DOWNLOAD_DIR + File.separator + outputFileName);
-
-            byte[] buffer = new byte[4096];
-
-            for (int i = 0; i < numberOfThreads; i++) {
-
-                long start = i * chunkSize;
-
-                String fileName =
-
-                        "part_"
-
-                                + start
-
-                                + ".tmp";
-
-                System.out.println(
-                        "Merging "
-                                + fileName);
-
-                FileInputStream in = new FileInputStream(
-                        DOWNLOAD_DIR + File.separator + fileName);
-
-                int bytesRead;
-
-                while ((bytesRead = in.read(buffer)) != -1) {
-
-                    mergedFile.write(
-                            buffer,
-                            0,
-                            bytesRead);
+            MessageDigest hash = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = Files.newInputStream(path)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) >= 0;) {
+                    meter.check();
+                    hash.update(buf, 0, n);
                 }
-
-                in.close();
             }
-
-            mergedFile.close();
-
-            System.out.println(
-                    "\nMerge Complete!");
-
-            System.out.println(
-                    "Final File : " + DOWNLOAD_DIR + File.separator + outputFileName);
-
-            deleteTempFiles(chunkSize);
-
-        } catch (Exception e) {
-
-            System.out.println(
-                    e.getMessage());
-        }
-    }
-
-    private void deleteTempFiles(long chunkSize) {
-
-        for (int i = 0; i < numberOfThreads; i++) {
-
-            long start =
-                    i * chunkSize;
-
-            String fileName =
-                    "part_" + start + ".tmp";
-
-            File file =
-                    new File(DOWNLOAD_DIR + File.separator + fileName);
-
-            if (file.exists()) {
-
-                file.delete();
-
-                System.out.println(
-                        "Deleted : "
-                                + fileName
-                );
-            }
-        }
+            return HexFormat.of().formatHex(hash.digest());
+        } catch (NoSuchAlgorithmException impossible) { throw new AssertionError(impossible); }
     }
 }

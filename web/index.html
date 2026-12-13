@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UniFetch • Download manager</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+</head><body>
+<header><div class="wrap top">
+  <div class="brand"><img src="/mark.svg" width="36" height="36" alt="">UniFetch</div>
+  <div class="tools"><span id="health" role="status">Connecting</span><i></i>
+  <button class="icon" id="help" aria-label="Help" title="Help" data-icon="help"></button>
+  <button class="icon" id="settings" aria-label="Settings" title="Settings" data-icon="settings"></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero" aria-labelledby="new">
+  <svg class="art" aria-hidden="true" viewBox="0 0 330 260" fill="none">
+   <defs>
+    <linearGradient id="paper" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#ecf4ff"/></linearGradient>
+    <linearGradient id="blue" x2=".85" y2="1"><stop stop-color="#809fff"/><stop offset=".65" stop-color="#3865f5"/><stop offset="1" stop-color="#2643de"/></linearGradient>
+    <linearGradient id="face" x2=".7" y2="1"><stop stop-color="#789bff"/><stop offset="1" stop-color="#3f66ed"/></linearGradient>
+    <filter id="shadow" x="-70%" y="-70%" width="250%" height="260%"><feDropShadow dx="1" dy="11" stdDeviation="11" flood-color="#3858b8" flood-opacity=".21"/></filter>
+   </defs>
+   <g stroke="#a4baff" stroke-width="1.6" stroke-dasharray="4 6" stroke-linecap="round">
+    <path d="M37 99c-82 68 49 92 149 75s141-68 112-91c-14-11-38-14-58-11"/>
+    <path d="M42 197c30 38 175-23 237-118"/>
+   </g>
+   <circle cx="36" cy="99" r="5" fill="#a6baff"/><circle cx="42" cy="198" r="4" fill="#698efa"/>
+   <path d="m64 40 3 10 10 3-10 3-3 10-3-10-10-3 10-3zM287 167l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" fill="#7792fd"/>
+   <path d="M239 35v15m-7-8h14M88 211v12m-6-6h12" stroke="#a5b6ff" stroke-width="3" stroke-linecap="round"/>
+   <g transform="rotate(-14 144 119)" filter="url(#shadow)">
+    <rect x="87" y="50" width="111" height="138" rx="14" fill="url(#face)"/>
+    <path d="M104 72h49m-49 14h38" stroke="#b3d5ff" stroke-width="7" stroke-linecap="round"/>
+   </g>
+   <g transform="rotate(10 172 118)" filter="url(#shadow)">
+    <path d="M131 42h66l38 37v93q0 15-15 15h-89q-15 0-15-15V57q0-15 15-15" fill="url(#paper)" stroke="#d8e5ff" stroke-width="2"/>
+    <path d="M196 42v25q0 13 13 13h26Z" fill="#c2d6ff"/>
+    <path d="M139 89h37m-37 16h67m-67 16h51m-51 16h26" stroke="#b2c9fc" stroke-width="7" stroke-linecap="round"/>
+   </g>
+   <g filter="url(#shadow)"><circle cx="214" cy="167" r="47" fill="url(#blue)" stroke="#91afff" stroke-width="2"/>
+    <path d="M214 143v38m-17-16 17 17 17-17" stroke="white" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/></g>
+   <circle cx="295" cy="84" r="6" fill="#6f8fff"/>
+  </svg>
+  <div class="entry">
+    <h1 id="new">New download</h1><p>Paste a file, webpage, YouTube video or Shorts link.</p>
+    <form id="analyze">
+      <div class="input"><span data-icon="link"></span><input id="link" type="url" required placeholder="https://example.com/file" aria-label="File or webpage URL" autocomplete="off" spellcheck="false">
+        <button type="button" id="paste" title="Paste from clipboard" data-icon="paste">Paste</button></div>
+      <button class="primary" id="analyzeBtn" type="submit">Analyze link <span data-icon="right"></span></button>
+    </form>
+    <div id="notice" role="alert" hidden></div>
+    <div class="options"><button id="import" data-icon="upload">Import media</button><i></i><button id="sample" data-icon="sample">Try a sample</button></div>
+    <input type="file" hidden id="pick" accept="audio/*,video/*,image/*,.mkv,.flac,.m4a">
+  </div>
+</section>
+<section aria-label="Download library">
+  <div class="heading"><h2>Downloads <span id="count">0</span></h2>
+    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search" aria-label="Search downloads"></label>
+  </div>
+  <div class="library">
+    <nav id="tabs" aria-label="Filter downloads">
+      <button aria-pressed="true" data-tab="all">All</button>
+      <button aria-pressed="false" data-tab="active">Active</button>
+      <button aria-pressed="false" data-tab="paused">Paused</button>
+      <button aria-pressed="false" data-tab="complete">Completed</button>
+      <button aria-pressed="false" data-tab="failed">Failed</button>
+    </nav>
+    <div id="list"></div>
+    <div id="empty">
+      <svg aria-hidden="true" viewBox="0 0 150 102" fill="none">
+        <ellipse cx="75" cy="91" rx="52" ry="5" fill="#eef2ff"/>
+        <path d="M14 56h9m-4-5v10m111-23h9m-4-5v10M37 14l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" stroke="#bdcbfa" stroke-width="2" stroke-linecap="round"/>
+        <path d="M30 64 45 40q2-3 6-3h48q4 0 6 3l15 24" fill="#dce7ff" stroke="#9cb3ed" stroke-width="2"/>
+        <path d="M47 67V34q0-6 6-6h44q6 0 6 6v33" fill="#eff4ff" stroke="#bdcef8" stroke-width="2"/>
+        <path d="M52 67V21q0-6 6-6h34q6 0 6 6v46" fill="white" stroke="#bfcef5" stroke-width="2"/>
+        <path d="M75 27v25m-9-9 9 9 9-9" stroke="#5079ed" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M30 64h29q3 0 5 5 2 4 6 4h10q4 0 6-4 2-5 5-5h29v18q0 7-7 7H37q-7 0-7-7z" stroke="#9bb5f5" fill="#e8efff" stroke-width="2"/>
+      </svg>
+      <h3>No downloads yet</h3><p>Paste a link above or import a media file to get started.</p>
+    </div>
+  </div>
+</section>
+<footer><span data-icon="lock"></span><span id="foot">Your library stays on this computer.</span></footer>
+</main>
+<dialog id="modal" aria-labelledby="title"><div class="dialogTitle"><h2 id="title"></h2><button id="close" class="icon" data-icon="close" aria-label="Close"></button></div>
+<div id="content"></div><div id="dialogError" role="alert" hidden></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
