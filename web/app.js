@@ -1,4 +1,4 @@
-'use strict';
+import {libraryView, dateOf} from './library.mjs';
 const $ = selector => document.querySelector(selector);
 const modal = $('#modal'), content = $('#content'), form = $('#analyze');
 const icon = name => '<svg class="ico" aria-hidden="true"><use href="/icons.svg#' + name + '"/></svg>';
@@ -13,6 +13,10 @@ const options = (pairs,selected) => pairs.map(([value,label]) =>
 const threads = [[0,'Auto · adaptive'],[1,'1 connection'],...[2,4,6,8,12,16].map(n=>[n,n+' connections'])];
 const rates = [96,128,192,256,320].map(n=>[n,n+' kbps']);
 const pref = (key,fallback) => localStorage.getItem('uf-'+key) || fallback;
+const dateLabel = new Intl.DateTimeFormat(undefined, {day:'numeric',month:'short',year:'numeric'});
+const categories = new Map([['all','All files']]);
+let category = 'all';
+let libraryRoot = '';
 let tab = 'all', jobs = [], media = false, youtube = false, local = true, limit = 0, toastTimer;
 const metrics = new Map();
 if (location.hash) {
@@ -50,6 +54,7 @@ $('#help').onclick=()=>openDialog('Using UniFetch',`
   <h3>YouTube videos and Shorts</h3><p>Paste a single authorized watch, Shorts or youtu.be link. Select the output and quality. Playlists, live broadcasts and videos requiring sign-in are unsupported. Resuming restarts the YouTube transfer.</p>
   <h3>Import media</h3><p>Choose an image, audio or video file, including your own YouTube Studio or Takeout exports. ${media?'Select a format and optional clip times in seconds.':'Install FFmpeg and FFprobe on the host for video and audio conversion.'}</p>
   <h3>Save your file</h3><p>Completed files stay on the host until removed. Select Save to copy a result to this device. Closing the tab leaves jobs running while the host stays on.</p>
+  <h3>Find a download</h3><p>Choose a category and combine it with a status or search. Sort by date, size, name or category. Completed files use the final size and completion date. Open File details to find the folder on the host.</p>
   <h3>Resume safely</h3><p>UniFetch can reuse ranges if the source supplies a matching validator. Otherwise a resumed job starts over. Compare the SHA-256 with a trusted source for stronger verification.</p>
   <small>Host file limit · ${format(limit)} per input</small>`);
 $('#settings').onclick=()=>{
@@ -160,7 +165,7 @@ function configure(info,url,file=null) {
     try {
       await api(file?'import':'start',params,file);
       if(button.isConnected) modal.close();
-      $('#link').value=''; $('#search').value=''; message($('#notice')); setTab('all');
+      $('#link').value=''; message($('#notice')); clearFilters();
       await refresh(); toast(file?'Media added':'Download added');
     } catch(e) {message(button.isConnected?$('#dialogError'):$('#notice'),e.message);}
     finally {button.disabled=false;button.innerHTML=normal;}
@@ -194,6 +199,40 @@ function setTab(id){
 }
 $('#tabs').onclick=e=>{if(e.target.dataset.tab)setTab(e.target.dataset.tab);};
 $('#search').oninput=()=>render();
+const sort = $('#sort');
+sort.value = pref('sort','newest');
+if (!sort.value) sort.value='newest';
+sort.onchange=()=>{
+  localStorage.setItem('uf-sort',sort.value);
+  render();
+};
+function clearFilters(){
+  category='all';
+  $('#search').value='';
+  setTab('all');
+}
+$('#clearFilters').onclick=clearFilters;
+$('#categories').onclick=e=>{
+  const button=e.target.closest('[data-category]');
+  if(!button)return;
+  category=button.dataset.category;
+  render();
+};
+function showCategories(counts) {
+  const group=$('#categories');
+  if(group.childElementCount!==categories.size){
+    group.innerHTML=Array.from(categories,([key,label])=>
+      `<button data-category="${key}" class="${key}" aria-pressed="false">${icon(key)}
+        <span>${esc(label)}</span><small></small></button>`).join('');
+  }
+  for(const button of group.children){
+    const key=button.dataset.category;
+    const count=counts[key] || 0;
+    button.setAttribute('aria-pressed',String(key===category));
+    button.querySelector('small').textContent=count;
+    button.setAttribute('aria-label',categories.get(key)+', '+count+(count===1?' file':' files'));
+  }
+}
 function describe(job) {
   if (job.state==='complete') return 'Completed';
   if (job.state==='active') return job.stage;
@@ -205,11 +244,12 @@ function action(name,symbol,label) {
 function row(job){
   const finished=job.state==='complete';
   const running=job.state==='active';
-  const kind=/\.(mp3|m4a|ogg|aac|wav|flac)$/i.test(job.name)?'audio':/\.(mov|mp4|webm|avi|mkv)$/i.test(job.name)?'video':/\.(png|gif|jpe?g|webp|svg)$/i.test(job.name)?'image':'file';
+  const kind=job.category;
   const measuring=job.size>0 && job.workers>0;
   const percent=job.size>0?Math.min(100,Math.floor(100*job.done/job.size)):0;
   const speed=metrics.get(job.id)?.speed;
-  const lines=[finished?format(job.outputSize):running?format(job.done)+' / '+format(job.size):format(job.size),esc(job.host)];
+  const lines=[finished?format(job.outputSize):running?format(job.done)+' / '+format(job.size):format(job.size),
+    esc(categories.get(kind)),esc(job.host),dateLabel.format(dateOf(job))];
   if(running&&job.workers&&job.provider!=='youtube')lines.push(job.workers+' worker'+(job.workers>1?'s':''));
   if(running&&speed>0&&job.workers){
     lines.push(format(speed)+'/s');
@@ -228,9 +268,11 @@ function row(job){
     ${job.error?'<div class="metadata failed">'+esc(job.error)+'</div>':''}</div><div class="actions">${controls}</div></article>`;
 }
 function render(){
-  const term=$('#search').value.trim().toLowerCase();
-  const results=jobs.filter(j=>(tab==='all'||(tab==='active'?active(j):j.state===tab))&&(j.name+' '+j.host).toLowerCase().includes(term));
-  $('#count').textContent=jobs.length;
+  const query=$('#search').value.trim();
+  const {counts,results}=libraryView(jobs,{tab,category,query,order:sort.value});
+  showCategories(counts);
+  const count=results.length===jobs.length?String(jobs.length):results.length+' of '+jobs.length;
+  if($('#count').textContent!==count) $('#count').textContent=count;
   const markup=results.map(row).join('');
   const list=$('#list');
   if(list.lastRender!==markup){
@@ -239,7 +281,8 @@ function render(){
     if(id&&focus.dataset.action) list.querySelector(`[data-job="${id}"] [data-action="${focus.dataset.action}"]`)?.focus({preventScroll:true});
   }
   $('#empty').hidden=results.length>0;
-  const initial=!term&&tab==='all';
+  const initial=!query&&tab==='all'&&category==='all';
+  $('#clearFilters').hidden=initial;
   $('#empty h3').textContent=initial?'No downloads yet':'No matching downloads';
   $('#empty p').textContent=initial?'Paste a link above or import a media file to get started.':'Try another search or filter.';
 }
@@ -257,7 +300,10 @@ $('#list').onclick=e=>{
   const a=b.dataset.action;
   if(a==='info'){
     openDialog('File details',`<dl><dt>File</dt><dd>${esc(job.name)}</dd><dt>Source</dt><dd>${esc(job.host)} · ${format(job.size)}</dd>
+      <dt>Category</dt><dd>${esc(categories.get(job.category))}</dd>
+      ${job.location?`<dt>Location on host</dt><dd>${esc(libraryRoot + job.location)}</dd>`:''}
       <dt>Status</dt><dd>${esc(describe(job))} ${esc(job.error)}</dd><dt>Added</dt><dd>${new Date(job.created).toLocaleString()}</dd>
+      ${job.completed?`<dt>Completed</dt><dd>${new Date(job.completed).toLocaleString()}</dd>`:''}
       <dt>Output</dt><dd>${esc(job.mode==='silent'?'Video only':job.mode)}${job.hash?' · '+format(job.outputSize):''}</dd>
       ${job.hash?`<dt>Output SHA-256</dt><dd><code>${esc(job.hash)}</code></dd>${job.expected?'<dd class="good">Source checksum matched</dd>':''}`:''}</dl>`);
   } else if(a==='remove'||a==='cancel'){
@@ -272,6 +318,8 @@ async function refresh(){
     const data=await api('status');
     if(call!==sequence)return;
     jobs=data.jobs;media=data.media;youtube=data.youtube;local=data.local;limit=data.limit;
+    libraryRoot=data.libraryRoot ? data.libraryRoot+'/' : '';
+    for(const {id,label} of data.categories) categories.set(id,label);
     if(!$('#health').classList.contains('up')) message($('#notice'));
     $('#health').className='up';$('#health').textContent=local?'Local server':'Connected';
     $('#foot').textContent=local?'Your library stays on this computer.':'Your library stays on the connected host.';

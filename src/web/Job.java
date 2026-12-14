@@ -16,13 +16,16 @@ final class Job implements Runnable {
     final Media.Options options;
     private final Properties data;
     private final long created;
+    private Category category;
+    private String storedName = "";
+    private long completed;
     private Meter meter = new Meter(LIMIT);
     private String state, hash, error;
     private long total, outputSize;
     private volatile String requested;
     private boolean running;
 
-    static Job create(Path dir, Map<String,String> params, boolean local) throws IOException {
+    static Job create(Path dir, Map<String,String> params, boolean local, String contentType) throws IOException {
         var data = new Properties();
         for (String key : List.of("name","url","threads","mode","height","bitrate","start","end","sha256"))
             if (!params.getOrDefault(key,"").isBlank()) data.setProperty(key,params.get(key).strip());
@@ -38,20 +41,33 @@ final class Job implements Runnable {
             }
         }
         data.setProperty("created",String.valueOf(System.currentTimeMillis()));
-        return new Job(dir,data);
+        Job job = new Job(dir,data);
+        if (local && !job.options.convert()) job.category = Category.detect(job.name,contentType);
+        return job;
     }
 
     static Job restore(Path dir) throws IOException {
         Properties p = new Properties();
         try (var in = Files.newInputStream(dir.resolve("job.properties"))) { p.load(in); }
         Job job = new Job(dir,p);
-        if (Files.isRegularFile(job.file())) {
+        // An interrupted migration leaves either the original result or its named copy.
+        if (!Files.isRegularFile(dir.resolve("result"),LinkOption.NOFOLLOW_LINKS)) {
+            String saved = p.getProperty("storedName","");
+            if (!saved.isEmpty() && saved.equals(Remote.filename(saved))) job.storedName = saved;
+        }
+        Path file = job.file();
+        if (Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)) {
             job.state = "complete";
-            job.outputSize = Files.size(job.file());
-            if (job.hash.isEmpty()) job.hash = DownloadManager.sha256(job.file(), job.meter);
+            job.outputSize = Files.size(file);
+            if (job.hash.isEmpty()) job.hash = DownloadManager.sha256(file, job.meter);
+            if (job.completed == 0) job.completed = Files.getLastModifiedTime(file).toMillis();
+            job.data.remove("url");
+            if (job.storedName.isEmpty()) job.organize();
         } else if (job.state.equals("complete")) {
+            job.storedName = "";
             job.state = "failed";
             job.error = "The stored copy is missing.";
+            job.persist();
         } else if (!Set.of("failed","canceled").contains(job.state)) job.state = "paused";
         return job;
     }
@@ -75,28 +91,58 @@ final class Job implements Runnable {
         if (video != null && (options.image() || !options.convert()))
             throw new IOException("Choose video with sound, video only or an audio format.");
         name = options.convert() ? requestedName.replaceFirst("\\.[^.]+$","") + "." + options.suffix() : requestedName;
+        category = Category.valueOf(data.getProperty("category",Category.detect(name,"").name()));
         created = Long.parseLong(data.getProperty("created"));
+        completed = Long.parseLong(data.getProperty("completed","0"));
         state = data.getProperty("state","new");
         hash = data.getProperty("hash","");
         total = Long.parseLong(data.getProperty("total","-1"));
         error = data.getProperty("error","");
     }
 
-    Path file() { return dir.resolve("result"); }
+    synchronized Path file() throws IOException {
+        if (storedName.isEmpty()) return dir.resolve("result");
+        Path target = category.directory(dir.getParent()).resolve(storedName);
+        if (Files.isSymbolicLink(target)) throw new IOException("Invalid library file.");
+        return target;
+    }
+
+    private void organize() {
+        // Serialize name selection across jobs. Write the mapping first so a crash
+        // on either side of the move is recoverable. Never replace an existing file.
+        synchronized (Category.class) {
+            try {
+                Path folder = category.directory(dir.getParent());
+                storedName = Category.uniqueName(folder,name);
+                persist();
+                Files.move(dir.resolve("result"),folder.resolve(storedName));
+            } catch (IOException e) {
+                storedName = "";
+                System.err.println("Kept " + id + " in its original location: " + e.getMessage());
+            }
+        }
+    }
     Path input() { return dir.resolve("source"); }
 
     private synchronized void persist() throws IOException {
         data.setProperty("state",state);
         data.setProperty("hash",hash);
         data.setProperty("total",Long.toString(total));
+        data.setProperty("category",category.name());
+        data.setProperty("storedName",storedName);
+        data.setProperty("completed",Long.toString(completed));
         data.setProperty("error",error);
         Path temp = dir.resolve("job.partial");
         try (var out = Files.newOutputStream(temp)) { data.store(out,"UniFetch"); }
         Files.move(temp,dir.resolve("job.properties"),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
     }
 
+    synchronized String displayName() { return storedName.isEmpty() ? name : storedName; }
+
     synchronized Map<String,Object> view() {
-        return fields("id",id,"name",name,"host",host,"state",state,"stage",meter.stage,
+        return fields("id",id,"name",displayName(),"host",host,"state",state,"stage",meter.stage,
+                "category",category.key(),"completed",completed,
+                "location",storedName.isEmpty() ? "" : "Library/"+category.folder+"/"+storedName,
                 "provider",data.getProperty("provider",""),"size",total < 0 ? meter.estimate : total,
                 "done",state.equals("complete") ? total : meter.bytes.get(),
                 "outputSize",outputSize,"hash",hash,"expected",!expected.isBlank(),"error",error,
@@ -126,6 +172,7 @@ final class Job implements Runnable {
             }
             case "remove" -> {
                 if (running || state.equals("queued")) throw new IOException("Stop the job first.");
+                if (finished() && !storedName.isEmpty()) Files.deleteIfExists(file());
                 discard(dir);
                 state = "removed";
             }
@@ -135,6 +182,10 @@ final class Job implements Runnable {
 
     private synchronized void prepare(Remote.Info info) throws IOException {
         total = info.size();
+        if (!options.convert()) {
+            category = Category.detect(name,info.type());
+            if (category == Category.OTHER) category = Category.detect(info.name(),info.type());
+        }
         String identity = total + "|" + info.validator();
         if (info.validator().isEmpty() || !identity.equals(data.getProperty("identity")) || !info.ranges())
             clearParts();
@@ -181,10 +232,12 @@ final class Job implements Runnable {
             synchronized (this) {
                 meter.check();
                 outputSize = Files.size(ready);
-                Files.move(ready,file(),StandardCopyOption.ATOMIC_MOVE);
+                Files.move(ready,dir.resolve("result"),StandardCopyOption.ATOMIC_MOVE);
                 hash = digest;
                 state = "complete";
+                completed = System.currentTimeMillis();
                 data.remove("url");
+                organize();
                 cleanup();
             }
         } catch (Exception e) {

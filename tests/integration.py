@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = bytes(range(256)) * 16384 + b"end"
@@ -136,6 +137,56 @@ class Client:
         assert job["hash"] == hashlib.sha256(result).hexdigest()
         return result
 
+def library_checks(c, root):
+    folders = {item["id"]:item["label"] for item in c.api("status")["categories"]}
+    check("Library categories", set(folders.values()) ==
+          {"Audio","Videos","Images","Documents","Archives","Apps","Other"})
+    with c.open(c.url+"library.mjs") as response:
+        check("Browser can load library module", response.headers.get_content_type()=="text/javascript")
+
+    def upload(name, data, content_type="application/octet-stream"):
+        job_id = c.api("import", blob=data, name=name, mode="original",
+                       headers={"Content-Type":content_type})["id"]
+        assert c.result(job_id)==data
+        return c.job(job_id)
+
+    for name, category in [("music.MP3","audio"), ("movie.webm","video"), ("pic.jpg","image"),
+                           ("paper.pdf","document"), ("bundle.tar.gz","archive"), ("install.apk","app"),
+                           ("payload.xyz","other")]:
+        data = name.encode()
+        job = upload(name, data)
+        location = "Library/"+folders[category]+"/"+name
+        check("Stored "+category, job["category"]==category and job["location"]==location and
+              job["completed"]>=job["created"] and job["outputSize"]==len(data) and
+              (root/location).read_bytes()==data)
+    mime = upload("podcast", b"audio", "audio/mpeg; charset=binary")
+    check("Extensionless audio detected by MIME type", mime["location"]=="Library/Audio/podcast")
+    track = upload("single.webm", b"music", "audio/webm")
+    check("Audio-only WebM goes to Audio", track["location"]=="Library/Audio/single.webm")
+    first = upload("track.mp3", b"first")
+    second = upload("track.mp3", b"second")
+    check("Duplicate filenames kept separately", second["location"]=="Library/Audio/track (2).mp3"
+          and second["name"]=="track (2).mp3" and c.result(first["id"])==b"first")
+    c.api("action", id=first["id"], action="remove")
+    check("Removal only deletes selected file", not (root/first["location"]).exists()
+          and c.result(second["id"])==b"second")
+
+    c.stop()
+    legacy = root/str(uuid.uuid4())
+    legacy.mkdir()
+    (legacy/"job.properties").write_text("state=complete\ncreated=1000\nname=track (2).mp3\ntotal=3\n")
+    (legacy/"result").write_bytes(b"old")
+    c.launch()
+    migrated = c.job(legacy.name)
+    check("Legacy download migrated without overwriting newer file",
+          migrated["location"]=="Library/Audio/track (2) (2).mp3" and
+          not (legacy/"result").exists() and c.result(legacy.name)==b"old" and c.result(second["id"])==b"second")
+    c.stop()
+    c.launch()
+    check("Categories, paths and completion times survive a restart",
+          all(all(c.job(job["id"])[k]==job[k] for k in ("category","location","completed"))
+              for job in (migrated,second,mime)) and c.result(legacy.name)==b"old")
+
 def suite(c, work, media):
     check("Private IP blocked", "Private" in c.api("analyze",url="http://127.0.0.1/data",reject=400))
     check("Private redirect blocked", "Private" in c.api("analyze",url=c.source+"/blocked",reject=400))
@@ -151,6 +202,8 @@ def suite(c, work, media):
     ids = [c.start(path,sha256=SHA) for path in ["/test.bin","/ignored","/stream","/unknown","/retry"]]
     for label,j in zip(["Parallel ranges","Ignored range fallback","Single stream","Unknown size","Interrupted range retry"],ids):
         check(label,c.result(j)==PAYLOAD)
+    check("Parallel transfers to the same filename are distinct",
+          len({c.job(j)["location"] for j in ids})==len(ids))
     check("Retry continues at first missing byte",any(path=="/retry" and first==16384 for path,first,_ in ranges))
     failed=c.start("/test.bin",sha256="0"*64)
     check("Digest mismatch fails closed","mismatch" in c.job(failed,lambda j:j["state"]=="failed")["error"])
@@ -182,6 +235,7 @@ def suite(c, work, media):
     c.job(job,lambda j:j["state"]=="canceled")
     c.api("action",id=job,action="remove")
     check("Cancel and remove",all(i["id"]!=job for i in c.api("status")["jobs"]))
+    library_checks(c,work/"library")
     if media:
         check("Media tools detected",c.api("status")["media"])
         check("YouTube tools detected",c.api("status")["youtube"])
@@ -219,6 +273,8 @@ def suite(c, work, media):
             j=c.api("import",blob=src.read_bytes(),name="movie.mp4",mode=fmt,height=360,start=.25,end=1.25)["id"]
             out=work/("result."+fmt)
             out.write_bytes(c.result(j))
+            folder = "Videos" if "video" in expected else "Audio"
+            check(fmt+" categorized by output", c.job(j)["location"].startswith("Library/"+folder+"/"))
             info=json.loads(subprocess.check_output([str(ffprobe),"-v","error","-show_entries",
                 "stream=codec_type,height:format=duration","-of","json",str(out)]))
             check(fmt+" clip, tracks and dimensions", {s["codec_type"] for s in info["streams"]}==expected and
@@ -229,10 +285,13 @@ def suite(c, work, media):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--portable",action="store_true")
+    parser.add_argument("--jar",type=Path,help="Test a development JAR with the selected runtime and tools")
     opt=parser.parse_args()
     cwd=ROOT/"dist/UniFetch" if opt.portable else ROOT
     java=cwd/"runtime/bin/java.exe" if opt.portable else "java"
     jar=cwd/"UniFetch.jar" if opt.portable else ROOT/"build/UniFetch.jar"
+    if opt.jar:
+        jar=opt.jar.resolve()
     with tempfile.TemporaryDirectory() as temp, http.server.ThreadingHTTPServer(("127.0.0.1",0),Fixture) as src:
         threading.Thread(target=src.serve_forever,daemon=True).start()
         c=Client(java,jar,cwd,src,Path(temp)/"library")

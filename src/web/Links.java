@@ -34,11 +34,11 @@ final class Links {
     }
 
     static String kind(String name, String type) {
-        String ext = name.toLowerCase(Locale.ROOT);
-        if (type.startsWith("video/") || ext.matches(".*\\.(mp4|mov|mkv|avi|webm|m4v|ogv|mpeg|mpg)")) return "video";
-        if (type.startsWith("audio/") || ext.matches(".*\\.(mp3|wav|m4a|aac|flac|ogg|opus|aiff)")) return "audio";
-        if (type.startsWith("image/") || ext.matches(".*\\.(png|jpg|jpeg|gif|bmp|webp|avif|svg|heic)")) return "image";
-        return "file";
+        Category category = Category.detect(name,type);
+        return switch (category) {
+            case VIDEO, AUDIO, IMAGE -> category.key();
+            default -> "file";
+        };
     }
 
     static Map<String,Object> analyze(String input) throws IOException {

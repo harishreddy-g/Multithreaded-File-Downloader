@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UniFetch • Download manager</title>
-<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" type="module"></script>
 </head><body>
 <header><div class="wrap top">
   <div class="brand"><img src="/mark.svg" width="36" height="36" alt="">UniFetch</div>
@@ -52,9 +52,20 @@
   </div>
 </section>
 <section aria-label="Download library">
-  <div class="heading"><h2>Downloads <span id="count">0</span></h2>
-    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search" aria-label="Search downloads"></label>
+  <div class="heading"><h2>Downloads <span id="count" aria-live="polite">0</span></h2>
+    <div class="libraryTools">
+      <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Search" aria-label="Search downloads"></label>
+      <label class="sort"><span data-icon="sort"></span>
+        <select id="sort" aria-label="Sort downloads by" title="Sort downloads by">
+          <optgroup label="Date"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></optgroup>
+          <optgroup label="Size"><option value="largest">Largest first</option><option value="smallest">Smallest first</option></optgroup>
+          <optgroup label="Name"><option value="az">Name A–Z</option><option value="za">Name Z–A</option></optgroup>
+          <option value="category">Category</option>
+        </select>
+      </label>
+    </div>
   </div>
+  <div id="categories" role="group" aria-label="File categories"></div>
   <div class="library">
     <nav id="tabs" aria-label="Filter downloads">
       <button aria-pressed="true" data-tab="all">All</button>
@@ -75,6 +86,7 @@
         <path d="M30 64h29q3 0 5 5 2 4 6 4h10q4 0 6-4 2-5 5-5h29v18q0 7-7 7H37q-7 0-7-7z" stroke="#9bb5f5" fill="#e8efff" stroke-width="2"/>
       </svg>
       <h3>No downloads yet</h3><p>Paste a link above or import a media file to get started.</p>
+      <button class="secondary" id="clearFilters" hidden>Clear filters</button>
     </div>
   </div>
 </section>

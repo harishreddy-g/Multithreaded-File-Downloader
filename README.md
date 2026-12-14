@@ -14,6 +14,14 @@ The normal launcher binds only to the host computer. To use another device on th
 
 **Network privacy** — Shared mode uses plain HTTP. Everyone with the access link can read, add or remove files in the shared library. Use a trusted network only. Never expose this service to the public internet. Firewall and Wi-Fi client isolation settings can prevent devices from connecting.
 
+## Organize downloads
+
+UniFetch places completed files in `.unifetch/Library/` beside the launcher. Wi-Fi sessions use `.unifetch-shared/Library/`. Each file goes into **Audio**, **Videos**, **Images**, **Documents**, **Archives**, **Apps** or **Other** based on the output format. For example, a video converted to MP3 goes into Audio. UniFetch organizes earlier downloads when you open the updated app and adds a number to duplicate filenames.
+
+Choose a category under **Downloads** and combine it with search or a status tab. Sort by date, size, name or category. This browser remembers your sort choice. Completed files use the completion date and final size. Other jobs use the date added and the estimated size if available.
+
+Open **File details** to see the saved path within the library. Use **Save** for a separate copy in the location your browser chooses. Moving or renaming the host's copy outside UniFetch can break the link to it.
+
 ## Supported workflows
 
 | Source or action | Behavior |
@@ -76,9 +84,10 @@ java -Dunifetch.port=9000 -Dunifetch.home=library -Dunifetch.maxBytes=536870912 
 ```powershell
 python tests\integration.py --portable
 python benchmark\run_reliability.py --jdk "C:\Program Files\Java\jdk-25\bin" --evidence build\new-evidence
+node --test tests/library.test.mjs
 ```
 
-The first suite uses a temporary library, local HTTP fixtures and generated media. It exercises the packaged runtime, restart behavior, source validation, conversion and browser-facing API. The second runs the 16 legacy reliability cases. Choose a fresh evidence directory on each run. Skip the historical public smoke flag, which targets the original hard-coded example.
+The first suite uses a temporary library, local HTTP fixtures and generated media. It exercises the packaged runtime, category folders, migration, restart behavior, source validation, conversion and browser-facing API. The second runs the 16 legacy reliability cases. Choose a fresh evidence directory on each run. Skip the historical public smoke flag, which targets the original hard-coded example. The Node.js tests check sorting, filtering and category counts.
 
 An optional network check, `python tests/youtube_live.py --portable`, downloads a low-resolution copy of Blender's Big Buck Bunny into a temporary library and checks a two-second MP4 output. It requires an available YouTube connection and permission to download the test film.
 

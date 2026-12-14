@@ -72,7 +72,7 @@ public final class Server {
             }
             String path = x.getRequestURI().getPath();
             String method = x.getRequestMethod();
-            if (method.equals("GET") && List.of("/","/app.js","/style.css","/icons.svg","/mark.svg").contains(path)) {
+            if (method.equals("GET") && List.of("/","/app.js","/library.mjs","/style.css","/icons.svg","/mark.svg").contains(path)) {
                 asset(x,path.equals("/") ? "/index.html" : path); return;
             }
             if (method.equals("GET") && path.startsWith("/file/")) {
@@ -82,11 +82,12 @@ public final class Server {
                 }
                 Job job = jobs.get(path.substring(6));
                 if (job == null || !job.finished()) { json(x,404,fields("error","File unavailable.")); return; }
-                String encoded = URLEncoder.encode(job.name, StandardCharsets.UTF_8).replace("+","%20");
+                String encoded = URLEncoder.encode(job.displayName(), StandardCharsets.UTF_8).replace("+","%20");
                 res.set("Content-Disposition","attachment; filename*=UTF-8''"+encoded);
                 res.set("Content-Type","application/octet-stream");
-                try (InputStream in = Files.newInputStream(job.file())) {
-                    long length = Files.size(job.file());
+                Path file = job.file();
+                try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                    long length = Files.size(file);
                     x.sendResponseHeaders(200,length == 0 ? -1 : length);
                     in.transferTo(x.getResponseBody());
                 }
@@ -121,7 +122,10 @@ public final class Server {
         if (path.equals("/api/status")) {
             List<Map<String,Object>> list = jobs.values().stream().map(Job::view)
                     .sorted(Comparator.comparingLong((Map<String,Object> j) -> (long)j.get("created")).reversed()).toList();
-            return fields("jobs",list,"media",Media.available(),"youtube",YouTube.available(),"local",local,"limit",Job.LIMIT);
+            var categories = Arrays.stream(Category.values()).map(c -> fields("id",c.key(),"label",c.folder)).toList();
+            return fields("jobs",list,"categories",categories,"libraryRoot",Objects.toString(root.getFileName(),""),
+                    "media",Media.available(),
+                    "youtube",YouTube.available(),"local",local,"limit",Job.LIMIT);
         }
         boolean upload = path.equals("/api/import");
         Map<String,String> params = new HashMap<>();
@@ -149,7 +153,7 @@ public final class Server {
         if (jobs.size() >= 200) throw new IOException("Library full. Remove old jobs before adding more.");
         Path dir = Files.createDirectory(root.resolve(UUID.randomUUID().toString()));
         try {
-            Job job = Job.create(dir,params,upload);
+            Job job = Job.create(dir,params,upload,x.getRequestHeaders().getFirst("Content-Type"));
             if (upload) {
                 long size = Long.parseLong(x.getRequestHeaders().getFirst("Content-Length"));
                 if (size < 1 || size > Job.LIMIT) throw new IOException("Empty upload or file exceeds the host limit.");
@@ -165,7 +169,7 @@ public final class Server {
     }
 
     private void asset(HttpExchange x, String path) throws IOException {
-        String mime = path.endsWith(".css") ? "text/css" : path.endsWith(".js") ? "text/javascript" :
+        String mime = path.endsWith(".css") ? "text/css" : (path.endsWith(".js") || path.endsWith(".mjs")) ? "text/javascript" :
                 path.endsWith(".svg") ? "image/svg+xml" : "text/html";
         try (InputStream in = Server.class.getResourceAsStream("/web" + path)) {
             if (in == null) { x.sendResponseHeaders(404,-1); return; }
