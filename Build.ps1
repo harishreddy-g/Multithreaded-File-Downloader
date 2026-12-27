@@ -21,7 +21,7 @@ if (!(Test-Path -LiteralPath "$out/runtime/bin/java.exe")) {
 }
 Copy-Item -LiteralPath 'build/UniFetch.jar','Start UniFetch.cmd','Share on Wi-Fi.cmd','README.md' -Destination $out
 Copy-Item -LiteralPath 'tools/ffmpeg.exe','tools/ffprobe.exe','tools/FFmpeg-LICENSE','tools/FFmpeg-README.txt' -Destination "$out/tools"
-Copy-Item -LiteralPath 'tools/deno.exe','tools/Deno-LICENSE.md','tools/youtube.py' -Destination "$out/tools"
+Copy-Item -LiteralPath 'tools/deno.exe','tools/Deno-LICENSE.md','tools/youtube.py','tools/unifetch_transfer.py','tools/unifetch_pool.py','tools/unifetch_resume.py','tools/unifetch_mux.py' -Destination "$out/tools"
 Copy-Item -LiteralPath 'tools/python' -Destination "$out/tools" -Recurse -Force
 Write-Output "Ready at $out"
 # Package only application files, even if an existing build has a private library.

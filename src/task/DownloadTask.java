@@ -9,14 +9,18 @@ import src.manager.Remote;
 import src.manager.DownloadManager.Meter;
 
 public record DownloadTask(Remote.Info source, Path part, long first, long last,
-                           boolean ranged, boolean web, Meter meter) implements Callable<Path> {
+                           boolean ranged, boolean web, Meter meter, Path journal) implements Callable<Path> {
+    public DownloadTask(Remote.Info source, Path part, long first, long last,
+                        boolean ranged, boolean web, Meter meter) {
+        this(source,part,first,last,ranged,web,meter,null);
+    }
     public static final class NoRanges extends IOException {
         private static final long serialVersionUID = 1L;
     }
 
     @Override public Path call() throws IOException {
         long length = ranged ? last - first + 1 : source.size();
-        long saved = Files.exists(part) ? Files.size(part) : 0;
+        long saved = journal == null && Files.exists(part) ? Files.size(part) : 0;
         if (saved > 0 && (!ranged || saved > length || source.validator().isEmpty())) {
             Files.delete(part);
             saved = 0;
@@ -25,19 +29,31 @@ public record DownloadTask(Remote.Info source, Path part, long first, long last,
         for (int attempt = 0; ; attempt++) {
             meter.check();
             if (ranged && saved == length) return part;
-            try {
-                transfer(saved, length);
+            RangeFile writer = journal == null ? null : new RangeFile(part,journal);
+            try (writer) {
+                if (writer != null) {
+                    saved = writer.restore(first,length,meter);
+                    meter.bytes.addAndGet(saved);
+                    if (saved == length) return part;
+                }
+                transfer(saved, length, writer);
                 return part;
             } catch (NoRanges e) {
                 throw e;
             } catch (IOException e) {
                 meter.check();
                 if (attempt >= 2 || (!web && e instanceof SocketTimeoutException) || meter.bytes.get() > meter.limit) throw e;
-                saved = Files.exists(part) ? Files.size(part) : 0;
-                if (!ranged || source.validator().isEmpty() || saved >= length) {
-                    Files.deleteIfExists(part);
-                    meter.bytes.addAndGet(-saved);
+                if (writer != null) {
+                    meter.bytes.addAndGet(-writer.credited());
+                    if (source.validator().isEmpty() || writer.credited() >= length) Files.deleteIfExists(journal);
                     saved = 0;
+                } else {
+                    saved = Files.exists(part) ? Files.size(part) : 0;
+                    if (!ranged || source.validator().isEmpty() || saved >= length) {
+                        Files.deleteIfExists(part);
+                        meter.bytes.addAndGet(-saved);
+                        saved = 0;
+                    }
                 }
                 try { Thread.sleep(250L << attempt); }
                 catch (InterruptedException stop) { Thread.currentThread().interrupt(); throw new InterruptedIOException(); }
@@ -45,14 +61,15 @@ public record DownloadTask(Remote.Info source, Path part, long first, long last,
         }
     }
 
-    private void transfer(long saved, long length) throws IOException {
+    private void transfer(long saved, long length, RangeFile writer) throws IOException {
         long offset = first + saved;
         String request = ranged ? offset + "-" + last : null;
         HttpURLConnection c = Remote.open(source.url(), "GET", request, source.validator(), web);
         try {
             int code = c.getResponseCode();
             String actual = Remote.validator(c);
-            if (!actual.isEmpty() && !source.validator().isEmpty() && !source.validator().equals(actual))
+            if (!source.validator().isEmpty() && (!actual.isEmpty() || (ranged && code == 206))
+                    && !source.validator().equals(actual))
                 throw new IOException("The source changed during transfer. Retry the download.");
             if (ranged && code == 200) throw new NoRanges();
             if (code != (ranged ? 206 : 200)) throw Remote.status(code);
@@ -67,8 +84,9 @@ public record DownloadTask(Remote.Info source, Path part, long first, long last,
                 throw new IOException("The source length changed.");
             if (length < 0) length = advertised;
             try (InputStream in = c.getInputStream();
-                 OutputStream out = Files.newOutputStream(part, StandardOpenOption.CREATE,
+                 OutputStream stream = writer != null ? null : Files.newOutputStream(part, StandardOpenOption.CREATE,
                          saved == 0 ? StandardOpenOption.TRUNCATE_EXISTING : StandardOpenOption.APPEND)) {
+                OutputStream out = writer != null ? writer : stream;
                 byte[] buffer = new byte[65536];
                 long count = saved;
                 for (int n; (n = in.read(buffer)) != -1;) {

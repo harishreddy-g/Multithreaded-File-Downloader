@@ -98,6 +98,22 @@ footer .ico{width:14px;height:14px}
 .actions{gap:6px}
 .actions .primary{min-height:36px;padding:0 16px}
 .actions .ico{width:17px;height:17px}
+.repairLink{min-height:36px;padding:0 10px;font-size:13px;color:#345ac8;border-radius:9px;gap:6px;white-space:nowrap}
+.repairLink:hover{background:var(--pale)}
+.repairLink.danger{background:#fff0f2;color:#ac263b}
+.recoveryReport{margin:16px 0 9px;background:#f0f4ff;border:1px solid #e1e8fe;border-radius:13px;padding:15px;color:#3156c6}
+.recoveryReport.verified{background:#ecf9f4;border-color:#ceeede;color:#087c59}
+.recoveryReport.warning{background:#fff5ed;border-color:#f7dfcd;color:#a94718}
+.recoveryReport h3{display:flex;align-items:center;gap:7px;font-size:16px}
+.recoveryReport p{margin:6px 0 0;font-size:13.5px;color:#40516a}
+.recoveryReport small{color:inherit;font-weight:600}
+.checkTime{display:flex;justify-content:space-between;font-size:12px;gap:8px;flex-wrap:wrap;color:var(--muted)}
+.repairButtons,.protectionOptions{display:flex;align-items:flex-end;gap:10px;margin:18px 0 9px}
+[data-recovery] .secondary{min-height:42px;border-radius:10px;border:1px solid #d6dff1;color:#3557b3;padding:0 14px;white-space:nowrap;font-size:14px}
+[data-recovery] button.primary{margin:0;min-height:42px;font-size:14px;flex:1;padding:0 8px}
+#protectForm{border-top:1px solid var(--line);margin-top:20px}
+.protectionOptions label{margin:0;min-width:0;flex:1}
+.protectionOptions .field{height:42px;padding:0 8px}
 progress{width:100%;height:6px;border:none;accent-color:var(--blue);background:#e9edf6;display:block;overflow:hidden;margin:9px 0 4px;border-radius:8px}
 progress::-webkit-progress-bar{background:#e9edf6}progress::-webkit-progress-value{background:var(--blue)}
 dialog{border:0;border-radius:20px;padding:27px;color:var(--ink);width:min(500px,94%);max-height:90dvh;box-shadow:0 20px 90px #0f173e30}
@@ -125,6 +141,8 @@ code{font-size:12px;overflow-wrap:anywhere}
 #categories button span{grid-row:1;grid-column:2}
 }
 @media(max-width:720px){
+.actions{flex-wrap:wrap}.repairLink{padding:0 6px;font-size:12.5px}
+[data-recovery] .secondary{padding:0 9px;font-size:13px}
 .wrap{width:92%}.top{height:64px}.brand{font-size:20px}.brand img{width:31px;height:31px}.tools{gap:2px}.tools i{margin:0 5px}#health{font-size:12px;margin-right:5px}
 .hero{padding:23px 20px;margin-top:21px;border-radius:17px}.entry{width:100%}.entry p{font-size:14px;width:78%;margin:6px 0 17px}.art{width:110px;top:49px;right:0}h1{font-size:25px}
 #analyze{flex-wrap:wrap;gap:10px}.input{min-width:100%;gap:8px;padding:0 11px}#link{font-size:16px}#analyzeBtn{width:100%;min-height:46px}.options{justify-content:center;margin-top:16px;font-size:13px}
@@ -140,3 +158,4 @@ dialog{padding:21px}.field{font-size:16px}.cols{gap:9px}
 }
 @media(max-width:385px){#health{font-size:0;gap:0}.tools i{display:none}.art{width:84px}.options i{margin:0 3px}nav{padding:0 10px}nav button{font-size:11.5px}.heading h2{font-size:18px}.input input{font-size:14px}#paste{font-size:0;gap:0}}
 @media(max-width:360px){#categories button{font-size:10.5px}}
+@media(max-width:360px){.actions .primary{padding:0 8px}.actions .icon{width:31px}.repairLink{padding:0 3px;font-size:12px}.protectionOptions{flex-wrap:wrap}.protectionOptions label{flex-basis:100%}}

@@ -48,6 +48,7 @@ public final class Server {
 
     public String start() {
         server.start();
+        jobs.values().forEach(job -> job.restart(downloads));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             server.stop(0);
             downloads.shutdownNow();
@@ -82,6 +83,7 @@ public final class Server {
                 }
                 Job job = jobs.get(path.substring(6));
                 if (job == null || !job.finished()) { json(x,404,fields("error","File unavailable.")); return; }
+                if (!job.available()) { json(x,409,fields("error","Check file recovery before saving.")); return; }
                 String encoded = URLEncoder.encode(job.displayName(), StandardCharsets.UTF_8).replace("+","%20");
                 res.set("Content-Disposition","attachment; filename*=UTF-8''"+encoded);
                 res.set("Content-Type","application/octet-stream");
@@ -141,9 +143,13 @@ public final class Server {
             if (kv.length == 2) params.put(URLDecoder.decode(kv[0],StandardCharsets.UTF_8),URLDecoder.decode(kv[1],StandardCharsets.UTF_8));
         }
         if (path.equals("/api/analyze")) return Links.analyze(params.getOrDefault("url",""));
-        if (path.equals("/api/action")) {
+        if (path.equals("/api/recovery") || path.equals("/api/action")) {
             Job job = jobs.get(params.getOrDefault("id",""));
             if (job == null) throw new IOException("Job no longer available.");
+            if (path.equals("/api/recovery")) {
+                job.recover(params,downloads);
+                return fields("ok",true);
+            }
             String action = params.getOrDefault("action","");
             job.action(action,downloads);
             if (action.equals("remove")) jobs.remove(job.id);

@@ -17,6 +17,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = bytes(range(256)) * 16384 + b"end"
+INPUT_LIMIT = 100 << 30
 SHA = hashlib.sha256(PAYLOAD).hexdigest()
 ranges = []
 passed = []
@@ -50,7 +51,10 @@ class Fixture(http.server.BaseHTTPRequestHandler):
                 b'<video src="/film.mp4"></video><a href="/test.bin">Again</a></body></html>') if page else PAYLOAD
         if self.path == "/fixture.mp4":
             data = Fixture.clip
-        first, end = 0, len(data)-1
+        # Advertise a large virtual file, serving only a small sample from
+        # each range before the test cancels. No large fixture is allocated.
+        size = {"/large":INPUT_LIMIT, "/oversize":INPUT_LIMIT+1}.get(self.path, len(data))
+        first, end = 0, size-1
         request = self.headers.get("Range")
         split = request and self.path not in ["/stream", "/ignored", "/unknown"]
         if split:
@@ -63,7 +67,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         if self.path not in ["/stream", "/unknown"]:
             self.send_header("Accept-Ranges", "bytes")
         if split:
-            self.send_header("Content-Range", f"bytes {first}-{end}/{len(data)}")
+            self.send_header("Content-Range", f"bytes {first}-{end}/{size}")
         if self.path != "/novalidator":
             self.send_header("ETag", '"version-1"')
         self.end_headers()
@@ -72,6 +76,11 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         if self.path == "/retry" and first == 0:
             end = 16383
         try:
+            if size > len(data):
+                for i in range(64):
+                    self.wfile.write(data[:16384])
+                    time.sleep(.03)
+                return
             for i in range(first, end+1, 16384):
                 self.wfile.write(data[i:min(i+16384,end+1)])
                 if self.path in ["/slow", "/novalidator"]:
@@ -188,6 +197,18 @@ def library_checks(c, root):
               for job in (migrated,second,mime)) and c.result(legacy.name)==b"old")
 
 def suite(c, work, media):
+    check("Default input limit is 100 GiB", c.api("status")["limit"] == INPUT_LIMIT)
+    large = c.start("/large", threads=2)
+    transfer = c.job(large, lambda j: j["done"] > 0 and len([r for r in ranges if r[0]=="/large"]) >= 2)
+    check("100 GiB accepted with 64-bit range boundaries",
+          transfer["size"] == INPUT_LIMIT and ("/large", INPUT_LIMIT//2, INPUT_LIMIT-1) in ranges)
+    c.api("action",id=large,action="cancel")
+    c.job(large,lambda j:j["state"]=="canceled")
+    check("Cancel clears large transfer chunks", not list((work/"library"/large).glob("chunk-*")))
+    oversized = c.start("/oversize", threads=2)
+    failure = c.job(oversized, lambda j: j["state"]=="failed")
+    check("One byte over the limit rejected before any ranges",
+          "size limit" in failure["error"] and not any(path=="/oversize" for path,_,_ in ranges))
     check("Private IP blocked", "Private" in c.api("analyze",url="http://127.0.0.1/data",reject=400))
     check("Private redirect blocked", "Private" in c.api("analyze",url=c.source+"/blocked",reject=400))
     check("Invalid YouTube ID rejected", "single YouTube" in c.api("analyze",url="https://youtu.be/sample",reject=400))
@@ -225,9 +246,8 @@ def suite(c, work, media):
     slow=c.start("/novalidator",threads=2)
     c.job(slow,lambda j:j["done"]>0)
     c.stop()
-    c.launch()
     ranges.clear()
-    c.api("action",id=slow,action="resume")
+    c.launch()
     check("Crash recovery restarts unvalidated ranges", c.result(slow)==PAYLOAD and any(first==0 for _,first,_ in ranges))
     job=c.start("/slow")
     c.job(job,lambda j:j["done"]>0)

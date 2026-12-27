@@ -14,6 +14,13 @@ const jobs = [
 const view = filters => libraryView(jobs,{tab:'all',category:'all',order:'newest',query:'',...filters});
 const ids = order => view({order}).results.map(job=>job.id).join('');
 
+test('A transfer waiting for its connection remains in the active tab',()=>{
+  const waiting = [{...jobs[3],state:'waiting'}];
+  const filters = {tab:'active',category:'all',order:'newest',query:''};
+  assert.equal(libraryView(waiting,filters).results.length,1);
+  assert.equal(libraryView(waiting,{...filters,tab:'paused'}).results.length,0);
+});
+
 test('Date uses the completion date when available and otherwise the added date',()=>{
   assert.equal(ids('newest'),'edacb');
   assert.equal(ids('oldest'),'bcade');

@@ -25,7 +25,7 @@ export function libraryView(jobs, {tab, category, query, order}) {
   const results = [];
   const term = query.trim().toLowerCase();
   for (const job of jobs) {
-    const status = ['queued','active','stopping'].includes(job.state) ? 'active' : job.state;
+    const status = ['queued','active','waiting','stopping'].includes(job.state) ? 'active' : job.state;
     if (tab !== 'all' && status !== tab) continue;
     if (term && !(job.name+' '+job.host).toLowerCase().includes(term)) continue;
     counts.all++;

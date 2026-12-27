@@ -62,11 +62,12 @@ public final class DownloadManager {
         if (info.size() > meter.limit) throw new IOException("This file exceeds the host size limit.");
         meter.check();
         meter.bytes.set(0);
-        boolean split = info.ranges() && count != 1;
+        boolean split = info.ranges() && (web || count != 1);
         if (split) {
             try {
                 downloadParts(info, count, dir, file, meter, web);
-            } catch (DownloadTask.NoRanges ignored) {
+            } catch (DownloadTask.NoRanges | UnsupportedOperationException ignored) {
+                clearRanges(dir);
                 split = false;
                 meter.bytes.set(0);
             }
@@ -82,6 +83,12 @@ public final class DownloadManager {
         return sha256(file, meter);
     }
 
+    public static void clearRanges(Path dir) throws IOException {
+        try (var parts = Files.newDirectoryStream(dir,"{chunk-*,range-*.log}")) {
+            for (Path path : parts) Files.deleteIfExists(path);
+        }
+    }
+
     // Adjust between batches so a thread never has to abandon a partially written range.
     private static void downloadParts(Remote.Info info, int count, Path dir, Path file, Meter meter,
                                       boolean web) throws IOException {
@@ -91,26 +98,30 @@ public final class DownloadManager {
         int width = count == 0 ? 2 : count;
         long chunk = size / pieces;
         meter.stage = "Downloading";
+        if (!Files.exists(file)) {
+            // A far-offset write must not reserve the entire file on NTFS.
+            Files.newByteChannel(file,StandardOpenOption.CREATE_NEW,StandardOpenOption.WRITE,
+                    StandardOpenOption.SPARSE).close();
+        }
         AtomicInteger serial = new AtomicInteger();
         ExecutorService pool = Executors.newFixedThreadPool(count == 0 ? 12 : count,
                 r -> new Thread(r, "Downloader-" + serial.incrementAndGet()));
-        List<Path> parts = new ArrayList<>();
+        int assigned = 0;
         double previous = 0;
         try {
-            while (parts.size() < pieces) {
+            while (assigned < pieces) {
                 meter.check();
-                int n = Math.min(width, pieces - parts.size());
+                int n = Math.min(width, pieces - assigned);
                 meter.workers = n;
                 long start = System.nanoTime();
                 long before = meter.bytes.get();
                 var completed = new ExecutorCompletionService<Path>(pool);
                 for (int i = 0; i < n; i++) {
-                    int index = parts.size();
+                    int index = assigned++;
                     long first = index * chunk;
                     long last = index == pieces-1 ? size-1 : first+chunk-1;
-                    Path part = dir.resolve("chunk-" + first + "-" + last);
-                    parts.add(part);
-                    completed.submit(new DownloadTask(info, part, first, last, true, web, meter));
+                    Path log = dir.resolve("range-" + first + "-" + last + ".log");
+                    completed.submit(new DownloadTask(info, file, first, last, true, web, meter, log));
                 }
                 for (int i = 0; i < n; i++) completed.take().get();
                 double rate = (meter.bytes.get()-before) / (double)Math.max(1, System.nanoTime()-start);
@@ -132,14 +143,6 @@ public final class DownloadManager {
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new InterruptedIOException();
-            }
-        }
-        meter.workers = 0;
-        meter.stage = "Assembling";
-        try (OutputStream out = Files.newOutputStream(file)) {
-            for (Path part : parts) {
-                meter.check();
-                Files.copy(part, out);
             }
         }
     }

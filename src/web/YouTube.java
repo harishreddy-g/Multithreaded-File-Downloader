@@ -37,7 +37,10 @@ final class YouTube {
     }
 
     static boolean available() {
-        return Media.available() && Files.isRegularFile(SCRIPT) && PYTHON != null;
+        return Media.available() && Files.isRegularFile(SCRIPT) && PYTHON != null
+                && Files.isRegularFile(TOOLS.resolve("unifetch_transfer.py"))
+                && Files.isRegularFile(TOOLS.resolve("unifetch_mux.py"))
+                && Files.isRegularFile(TOOLS.resolve("unifetch_resume.py"));
     }
 
     static String id(URI link) throws IOException {
@@ -81,28 +84,45 @@ final class YouTube {
         }, 2,TimeUnit.MINUTES);
     }
 
-    static void download(String video, Media.Options options, int threads, Path input, Meter meter) throws IOException {
+    static String download(String video, Media.Options options, int threads, Path input, Meter meter) throws IOException {
         Path work = input.resolveSibling("youtube");
         meter.stage = "Connecting to YouTube";
         meter.check();
-        clean(work);
-        Files.createDirectory(work);
-        try {
-            Result result = invoke(video,options.mode(),options.height(),threads == 0 ? 4 : threads,work,meter);
-            meter.check();
-            Path ready = work.resolve("ready");
-            if (!result.done || !Files.isRegularFile(ready, LinkOption.NOFOLLOW_LINKS) ||
-                    Files.size(ready) == 0 || Files.size(ready) > meter.limit)
-                throw new IOException("YouTube did not deliver a complete file.");
-            Files.move(ready,input,StandardCopyOption.REPLACE_EXISTING);
-            meter.bytes.set(Files.size(input));
-        } finally {
-            meter.workers = 0;
-            clean(work);
+        if (!Files.isDirectory(work,LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(work);
+        try (var files = Files.list(work)) {
+            if (files.anyMatch(p -> !Files.isRegularFile(p,LinkOption.NOFOLLOW_LINKS)))
+                throw new IOException("Invalid YouTube working directory.");
         }
+        // The helper only renames a completed, checked result to "ready".
+        // Keep it there through hashing, including an interrupted verification.
+        Path ready = work.resolve("ready");
+        Path receipt = work.resolve("received");
+        if (!Files.isRegularFile(ready) || !Files.isRegularFile(receipt)
+                || !Files.readString(receipt).equals(stamp(ready))) {
+            Files.deleteIfExists(receipt);
+            Files.deleteIfExists(ready);
+            Result result = invoke(video,options.mode(),options.height(),threads,work,meter);
+            if (!result.done || !Files.isRegularFile(ready, LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("YouTube did not deliver a complete file.");
+            Files.writeString(receipt,stamp(ready));
+        }
+        meter.workers = 0;
+        long size = Files.size(ready);
+        if (size == 0 || size > meter.limit) throw new IOException("Invalid YouTube file size.");
+        meter.estimate = size;
+        meter.bytes.set(size);
+        meter.stage = "Verifying";
+        String digest = src.manager.DownloadManager.sha256(ready,meter);
+        if (!Files.readString(receipt).equals(stamp(ready))) throw new IOException("The saved file changed.");
+        Files.move(ready,input,StandardCopyOption.REPLACE_EXISTING);
+        return digest;
     }
 
-    private static void clean(Path dir) throws IOException {
+    private static String stamp(Path file) throws IOException {
+        return Files.size(file) + "|" + Files.getLastModifiedTime(file);
+    }
+
+    static void clean(Path dir) throws IOException {
         if (!Files.isDirectory(dir,LinkOption.NOFOLLOW_LINKS)) return;
         try (var files = Files.list(dir)) {
             for (Path child : files.toList()) Files.deleteIfExists(child);
@@ -114,7 +134,7 @@ final class YouTube {
         String title, error, metadata;
         int duration;
         List<Integer> heights = List.of();
-        boolean done;
+        boolean done, offline, streaming;
         void parse(String line, Meter meter) {
             if (line.startsWith("CACHE|")) {
                 metadata = line.substring(6);
@@ -128,10 +148,19 @@ final class YouTube {
                     heights = Arrays.stream(parts[3].split(",")).filter(x -> !x.isEmpty()).map(Integer::valueOf).toList();
                 }
                 case "SIZE" -> meter.estimate = Long.parseLong(parts[1]);
+                case "OFFLINE" -> offline = true;
+                case "CHECKING" -> meter.stage = "Checking saved chunks";
+                case "REFRESH" -> meter.stage = "Refreshing YouTube streams";
+                case "STREAMING" -> streaming = true;
+                case "FALLBACK" -> streaming = false;
+                case "MERGING" -> {
+                    meter.workers = 0;
+                    meter.stage = "Merging video and audio";
+                }
                 case "BYTES" -> {
-                    meter.stage = "Downloading from YouTube";
+                    meter.stage = streaming ? "Downloading and merging" : "Downloading from YouTube";
                     meter.bytes.set(Long.parseLong(parts[1]));
-                    meter.workers = 1;
+                    meter.workers = parts.length > 2 ? Math.max(1,Math.min(16,Integer.parseInt(parts[2]))) : 1;
                 }
                 case "ERROR" -> error = parts[1];
                 case "DONE" -> done = true;
@@ -144,7 +173,10 @@ final class YouTube {
         if (!available()) throw new IOException("YouTube tools are missing. Use the updated portable package or run tools/YouTube.ps1 on the Windows host.");
         ProcessBuilder command = new ProcessBuilder(PYTHON,"-I","-B",SCRIPT.toString(),video,mode,
                 Integer.toString(height),Integer.toString(count),Long.toString(meter.limit),Media.FFMPEG);
-        if (work != null) command.directory(work.toFile());
+        if (work != null) {
+            command.directory(work.toFile());
+            command.environment().put("UNIFETCH_PARENT_PIPE","1");
+        }
         command.redirectError(ProcessBuilder.Redirect.DISCARD);
         Process process = command.start();
         ACTIVE.add(process);
@@ -158,20 +190,28 @@ final class YouTube {
         Thread reader = new Thread(read,"YouTube-progress");
         reader.setDaemon(true);
         reader.start();
-        long deadline = System.nanoTime()+TimeUnit.SECONDS.toNanos(work == null ? 80 : 7200);
         try {
-            try (var pipe = process.getOutputStream()) {
-                if (work != null) {
-                    String saved;
-                    synchronized (RECENT) { saved = RECENT.remove(video); }
-                    if (saved != null) pipe.write(saved.getBytes(StandardCharsets.UTF_8));
+            if (work != null) {
+                String saved;
+                synchronized (RECENT) { saved = RECENT.remove(video); }
+                var pipe = process.getOutputStream();
+                if (saved != null) pipe.write(saved.getBytes(StandardCharsets.UTF_8));
+                pipe.write('\n');
+                pipe.flush(); // EOF tells the child to stop if the host crashes.
+            }
+            if (work == null) {
+                if (!process.waitFor(80,TimeUnit.SECONDS))
+                    throw new IOException("YouTube link analysis timed out. Please try again.");
+            } else {
+                // Downloads and merges have no overall deadline. Poll so pause
+                // and cancel can still stop the helper and its child processes.
+                while (!process.waitFor(200,TimeUnit.MILLISECONDS)) {
+                    meter.check();
+                    if (read.isDone()) read.get();
                 }
             }
-            while (!process.waitFor(200,TimeUnit.MILLISECONDS)) {
-                meter.check();
-                if (System.nanoTime() > deadline) throw new IOException("YouTube timed out. Please try again.");
-            }
             read.get(5,TimeUnit.SECONDS);
+            if (result.offline) throw new java.net.SocketException("YouTube connection interrupted.");
             if (result.error != null) throw new IOException(result.error);
             if (process.exitValue() != 0) throw new IOException("YouTube tools failed to start. Check the installation or use the updated portable build.");
             return result;

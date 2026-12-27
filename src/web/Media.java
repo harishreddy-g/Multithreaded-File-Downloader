@@ -33,9 +33,11 @@ final class Media {
         return null;
     }
 
-    record Options(String mode, int height, int bitrate, double start, double end) {
+    record Options(String mode, int height, int bitrate, double start, double end,
+                   boolean explicitBitrate, String profile) {
         Options {
             if (!Set.of("original","mp4","silent","mp3","m4a","wav","jpg","png").contains(mode) ||
+                !Set.of("smart","compatible").contains(profile) ||
                 (height != 0 && (height < 2 || height > 4320)) ||
                 !Set.of(96,128,192,256,320).contains(bitrate) ||
                 !Double.isFinite(start) || !Double.isFinite(end) || start < 0 || end < 0 ||
@@ -44,50 +46,114 @@ final class Media {
         boolean image() { return mode.equals("jpg") || mode.equals("png"); }
         boolean convert() { return !mode.equals("original"); }
         String suffix() { return mode.equals("silent") ? "mp4" : mode; }
+        boolean clip() { return start > 0 || end > 0; }
+        boolean video() { return suffix().equals("mp4"); }
+        boolean sound() { return !mode.equals("silent"); }
     }
 
-    static void convert(Path input, Path output, Options opt, Meter meter) throws IOException {
+    record Result(Path file, String description) {}
+
+    private static final Set<String> MP4_VIDEO = Set.of("h264","hevc","av1","vp9","mpeg4","mpeg2video");
+    private static final Set<String> MP4_AUDIO = Set.of("aac","opus","mp3","alac","ac3","eac3","flac");
+    private static final Set<String> WAV_AUDIO = Set.of("pcm_u8","pcm_s16le","pcm_s24le","pcm_s32le","pcm_f32le","pcm_f64le");
+    private static final List<String> FLAGS = List.of("-v","error","-protocol_whitelist","file","-format_whitelist",FORMATS);
+
+    private static boolean copyVideo(Options opt, MediaProbe.Track video) {
+        // A stream-copy cut can start at the previous keyframe. Keep precise clips on the encoder.
+        if (opt.clip() || (opt.height > 0 && (video.height() == 0 || video.height() > opt.height))) return false;
+        if (opt.profile.equals("compatible"))
+            return video.codec().equals("h264") && video.pixelFormat().equals("yuv420p");
+        return MP4_VIDEO.contains(video.codec());
+    }
+
+    private static boolean copyAudio(Options opt, MediaProbe.Track audio) {
+        if (opt.clip()) return false;
+        if (opt.explicitBitrate && !opt.mode.equals("wav") && audio.bitrate() != opt.bitrate * 1000L) return false;
+        return switch (opt.mode) {
+            case "mp4" -> opt.profile.equals("compatible") ? audio.codec().equals("aac") : MP4_AUDIO.contains(audio.codec());
+            case "m4a" -> audio.codec().equals("aac") || (!opt.explicitBitrate && audio.codec().equals("alac"));
+            case "mp3" -> audio.codec().equals("mp3");
+            case "wav" -> WAV_AUDIO.contains(audio.codec());
+            default -> false;
+        };
+    }
+
+    static Result convert(Path input, Path output, Options opt, Meter meter) throws IOException {
         if (opt.image()) {
             meter.stage = "Resizing image";
             resize(input,output,opt);
-            return;
+            return new Result(output,"");
         }
         if (!available()) throw new IOException("FFmpeg is unavailable on this host.");
         Path log = input.resolveSibling("media.log");
         meter.stage = "Inspecting tracks";
-        List<String> flags = List.of("-v","error","-protocol_whitelist","file","-format_whitelist",FORMATS);
         List<String> probe = new ArrayList<>(List.of(FFPROBE));
-        probe.addAll(flags);
-        probe.addAll(List.of("-show_entries","stream=codec_type:format=duration","-of","default=nw=1", input.toString()));
-        run(probe, log, meter, 60);
-        String tracks = Files.readString(log);
-        boolean video = opt.suffix().equals("mp4");
-        if (video && !tracks.contains("codec_type=video")) throw new IOException("No video track found.");
-        if (!opt.mode.equals("silent") && !tracks.contains("codec_type=audio"))
+        probe.addAll(FLAGS);
+        probe.addAll(List.of("-show_entries",MediaProbe.ENTRIES,"-of","flat",input.toString()));
+        if (!run(probe,log,meter,60,null)) throw new IOException("Unable to inspect the source tracks.");
+        MediaProbe tracks = MediaProbe.read(log);
+        if (opt.video() && tracks.video == null) throw new IOException("No video track found.");
+        if (opt.sound() && tracks.audio == null)
             throw new IOException("No audio track found. Choose video only or original.");
-        for (String line : tracks.lines().toList()) {
-            if (line.matches("duration=[0-9.]+") && opt.start >= Double.parseDouble(line.substring(9)))
-                throw new IOException("The clip starts after the media ends.");
+        if (tracks.duration > 0 && opt.start >= tracks.duration)
+            throw new IOException("The clip starts after the media ends.");
+
+        boolean encodeVideo = opt.video() && !copyVideo(opt,tracks.video);
+        boolean encodeAudio = opt.sound() && !copyAudio(opt,tracks.audio);
+        if (opt.video() && !encodeVideo && !encodeAudio && tracks.readyMp4(opt.sound()))
+            return new Result(input,"Original MP4 tracks preserved");
+
+        while (true) {
+            meter.stage = encodeVideo ? (encodeAudio ? "Converting video and audio" : "Converting video")
+                    : encodeAudio ? "Converting audio" : opt.video() ? "Merging MP4 without re-encoding" : "Copying audio";
+            if (run(command(input,output,opt,encodeVideo,encodeAudio),log,meter,7200,output)) break;
+            // A particular codec variant may be refused by the installed muxer.
+            // Retry only that copied track, never on cancellation, disk errors or timeouts.
+            if (opt.sound() && !encodeAudio && rejected(log,tracks.audio.codec(),opt.video() ? 1 : 0))
+                encodeAudio = true;
+            else if (opt.video() && !encodeVideo && rejected(log,tracks.video.codec(),0))
+                encodeVideo = true;
+            else throw new IOException("Unable to process these tracks. Check the source or choose a different format.");
         }
-        meter.stage = "Converting";
+        if (Files.size(output) == 0) throw new IOException("No media was produced. Check the clip times.");
+        String description = opt.video() ? (encodeVideo ? "Video converted" : "Video copied") : "";
+        if (opt.sound()) {
+            if (opt.video()) description += " · ";
+            description += encodeAudio ? "Audio converted" : "Audio copied";
+        }
+        return new Result(output,description);
+    }
+
+    private static boolean rejected(Path log, String codec, int track) throws IOException {
+        try (var lines = Files.lines(log)) {
+            return lines.limit(80).anyMatch(line ->
+                    line.contains("Could not find tag for codec " + codec + " ") ||
+                    line.contains("track " + track + ": muxing " + codec + " ") ||
+                    (line.contains(codec + " in ") && line.contains("support is experimental")));
+        }
+    }
+
+    private static List<String> command(Path input, Path output, Options opt, boolean encodeVideo, boolean encodeAudio) {
         List<String> cmd = new ArrayList<>(List.of(FFMPEG,"-nostdin","-y","-hide_banner"));
-        cmd.addAll(flags);
+        cmd.addAll(FLAGS);
         if (opt.start > 0) cmd.addAll(List.of("-ss",Double.toString(opt.start)));
         cmd.addAll(List.of("-i",input.toString(),"-map_metadata","-1","-sn","-dn"));
         if (opt.end > 0) cmd.addAll(List.of("-t",Double.toString(opt.end-opt.start)));
-        if (video) {
-            String scale = opt.height == 0 ? "trunc(ih/2)*2" : "trunc(min(ih\\," + opt.height + ")/2)*2";
-            cmd.addAll(List.of("-map","0:V:0","-vf","scale=-2:" + scale,"-c:v","libx264","-threads","4",
-                    "-preset","veryfast","-crf","21","-pix_fmt","yuv420p","-movflags","+faststart"));
+        if (opt.video()) {
+            cmd.addAll(List.of("-map","0:V:0","-movflags","+faststart"));
+            if (encodeVideo) {
+                String scale = opt.height == 0 ? "trunc(ih/2)*2" : "trunc(min(ih\\," + opt.height + ")/2)*2";
+                cmd.addAll(List.of("-vf","scale=-2:" + scale,"-c:v","libx264","-threads","4",
+                        "-preset","veryfast","-crf","21","-pix_fmt","yuv420p"));
+            } else cmd.addAll(List.of("-c:v","copy"));
         }
-        if (!opt.mode.equals("silent")) {
+        if (opt.sound()) {
             String codec = switch(opt.mode) { case "mp3" -> "libmp3lame"; case "wav" -> "pcm_s16le"; default -> "aac"; };
-            cmd.addAll(List.of("-map","0:a:0","-c:a",codec));
-            if (!opt.mode.equals("wav")) cmd.addAll(List.of("-b:a",opt.bitrate+"k"));
+            cmd.addAll(List.of("-map","0:a:0","-c:a",encodeAudio ? codec : "copy"));
+            if (encodeAudio && !opt.mode.equals("wav")) cmd.addAll(List.of("-b:a",opt.bitrate+"k"));
         }
         cmd.addAll(List.of("-f", opt.suffix().equals("m4a") ? "ipod" : opt.suffix(),output.toString()));
-        run(cmd, log, meter, 7200);
-        if (Files.size(output) == 0) throw new IOException("No media was produced. Check the clip times.");
+        return cmd;
     }
 
     private static void resize(Path input, Path output, Options opt) throws IOException {
@@ -118,16 +184,25 @@ final class Media {
         }
     }
 
-    private static void run(List<String> command, Path log, Meter meter, int timeout) throws IOException {
+    private static boolean run(List<String> command, Path log, Meter meter, int timeout, Path output) throws IOException {
         meter.check();
         Process p = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeout);
+        long interval = TimeUnit.SECONDS.toNanos(timeout);
+        long deadline = System.nanoTime() + interval;
+        long written = 0;
         try {
             while (!p.waitFor(200, TimeUnit.MILLISECONDS)) {
                 meter.check();
-                if (System.nanoTime() > deadline) throw new IOException("Media processing timed out.");
+                if (System.nanoTime() > deadline) {
+                    // A long encode can legitimately exceed two hours. Keep a timeout for stalled jobs.
+                    long size = output != null && Files.exists(output) ? Files.size(output) : 0;
+                    if (size <= written) throw new IOException("Media processing timed out.");
+                    written = size;
+                    deadline = System.nanoTime() + interval;
+                }
             }
-            if (p.exitValue() != 0) throw new IOException("Unable to process these tracks. Check the source or choose a different format.");
+            meter.check();
+            return p.exitValue() == 0;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new InterruptedIOException();
